@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { explorationService, DEFAULT_CATALOG_PARAMS } from '../services/explorationService';
-import { optimizeImageUrl, preloadImage, CARD_IMAGE_WIDTH } from '@/utils/image';
+import { optimizeImageUrl, buildSrcSet, preloadImage, CARD_IMAGE_WIDTH, CARD_IMAGE_SIZES } from '@/utils/image';
 
 /** Cantidad de fotos que se descargan por adelantado (las que se ven sin hacer scroll). */
 export const PREFETCH_IMAGE_COUNT = 8;
@@ -37,12 +37,16 @@ export async function prefetchCatalog(): Promise<void> {
 
   try {
     const page = await explorationService.getAnimals(DEFAULT_CATALOG_PARAMS);
-    const urls = page.data
+    const originals = page.data
       .slice(0, PREFETCH_IMAGE_COUNT)
       .map((animal) => animal.mainImage)
-      .filter((url): url is string => Boolean(url))
-      .map((url) => optimizeImageUrl(url, CARD_IMAGE_WIDTH));
-    await Promise.all(urls.map((url) => preloadImage(url)));
+      .filter((url): url is string => Boolean(url));
+    // Mismos src/srcset/sizes que PetCard: el navegador descarga la variante que va a mostrar
+    await Promise.all(
+      originals.map((url) =>
+        preloadImage(optimizeImageUrl(url, CARD_IMAGE_WIDTH), buildSrcSet(url), CARD_IMAGE_SIZES)
+      )
+    );
   } catch {
     // La precarga es una optimización: si falla, el catálogo carga normalmente al entrar
     prefetchStarted = false;

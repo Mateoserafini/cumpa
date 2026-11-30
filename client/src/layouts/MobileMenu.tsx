@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, NavLink } from 'react-router-dom';
 import {
   Home,
@@ -101,7 +102,9 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
 
   const roleLabel = user?.role === 'PARTICULAR' ? 'Adoptante' : user?.role;
 
-  return (
+  // Se renderiza en <body> (portal): el header usa backdrop-blur, que convierte al header en
+  // el contenedor de los elementos "fixed" y dejaría al fondo oscuro sin altura.
+  return createPortal(
     <div className="md:hidden">
       {/* Fondo oscurecido: tocarlo cierra el menú */}
       <div
@@ -115,7 +118,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
         id={MOBILE_MENU_ID}
         ref={panelRef}
         aria-label="Menú principal"
-        className="absolute inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-slate-200 bg-white px-4 pb-6 pt-3 shadow-lg animate-slideDown"
+        className="fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-slate-200 bg-white px-4 pb-6 pt-3 shadow-lg animate-slideDown"
       >
         {isAuthenticated && user && (
           <Link
@@ -248,7 +251,8 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
           )}
         </div>
       </nav>
-    </div>
+    </div>,
+    document.body
   );
 };
 

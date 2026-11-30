@@ -77,16 +77,24 @@ const preloaded = new Set<string>();
 
 /**
  * Descarga una imagen en segundo plano para que quede en la caché del navegador.
+ * Si se pasan `srcset` y `sizes` (los mismos que usará el <img>), el navegador elige
+ * exactamente la misma variante que va a mostrar (por ejemplo 800 px en pantallas de
+ * alta densidad), así la foto no se descarga dos veces.
  * Devuelve una promesa que se resuelve al terminar (con éxito o no).
  */
-export function preloadImage(src: string): Promise<void> {
-  if (!src || preloaded.has(src) || typeof Image === 'undefined') return Promise.resolve();
-  preloaded.add(src);
+export function preloadImage(src: string, srcset?: string, sizes?: string): Promise<void> {
+  const key = srcset || src;
+  if (!src || preloaded.has(key) || typeof Image === 'undefined') return Promise.resolve();
+  preloaded.add(key);
   return new Promise((resolve) => {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => resolve();
     img.onerror = () => resolve();
+    if (srcset && sizes) {
+      img.sizes = sizes;
+      img.srcset = srcset;
+    }
     img.src = src;
   });
 }
