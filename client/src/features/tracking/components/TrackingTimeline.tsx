@@ -196,11 +196,11 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-2">
                     {/* Foto enviada por el adoptante */}
                     {report.imageUrl && (
-                      <div className="sm:col-span-4 aspect-4/3 rounded-xl overflow-hidden bg-slate-200 shadow-xs border border-slate-200">
+                      <div className="sm:col-span-4 aspect-[4/3] rounded-xl overflow-hidden bg-slate-200 shadow-xs border border-slate-200">
                         <img
                           src={report.imageUrl}
                           alt={`Reporte fotográfico mes ${report.monthNumber}`}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover object-[50%_25%]"
                         />
                       </div>
                     )}

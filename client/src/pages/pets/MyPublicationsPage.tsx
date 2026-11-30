@@ -190,7 +190,7 @@ export const MyPublicationsPage: React.FC = () => {
                     <img
                       src={mainImg}
                       alt={animal.name}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover object-[50%_25%]"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-slate-300">
