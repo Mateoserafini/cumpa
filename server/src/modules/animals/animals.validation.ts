@@ -1,18 +1,35 @@
 import { body, query, param } from "express-validator";
 import { Species, Sex, Size, AgeCategory, Modality, AnimalStatus } from "@prisma/client";
 
+// En Express 5 un parámetro repetido (?species=A&species=B) llega como array: se exige string.
+const queryText = (name: string) =>
+  query(name).optional().isString().withMessage(`El filtro ${name} es inválido.`).bail().trim().isLength({ max: 100 });
+
 export const getAnimalsValidation = [
-  query("page").optional().isInt({ min: 1 }).toInt(),
+  query("page").optional().isInt({ min: 1, max: 10000 }).toInt(),
   query("limit").optional().isInt({ min: 1, max: 50 }).toInt(),
-  query("species").optional().isIn(Object.values(Species)),
-  query("sex").optional().isIn(Object.values(Sex)),
-  query("size").optional().isIn(Object.values(Size)),
-  query("ageCategory").optional().isIn(Object.values(AgeCategory)),
-  query("modality").optional().isIn(Object.values(Modality)),
-  query("province").optional().trim(),
-  query("city").optional().trim(),
-  query("search").optional().trim(),
+  query("species").optional().isString().bail().isIn(Object.values(Species)),
+  query("sex").optional().isString().bail().isIn(Object.values(Sex)),
+  query("size").optional().isString().bail().isIn(Object.values(Size)),
+  query("ageCategory").optional().isString().bail().isIn(Object.values(AgeCategory)),
+  query("modality").optional().isString().bail().isIn(Object.values(Modality)),
+  queryText("province"),
+  queryText("city"),
+  queryText("search"),
 ];
+
+export const animalIdParamValidation = [
+  param("id").isUUID().withMessage("El ID de la publicación no es válido."),
+];
+
+/** Booleano de formulario multipart: acepta true/false, "true"/"false", "1"/"0". */
+const optionalBoolean = (name: string) =>
+  body(name)
+    .optional()
+    .isBoolean()
+    .withMessage(`El campo ${name} debe ser verdadero o falso.`)
+    .bail()
+    .toBoolean(true);
 
 export const createAnimalValidation = [
   body("name")
@@ -46,18 +63,10 @@ export const createAnimalValidation = [
     .isLength({ min: 20, max: 2000 })
     .withMessage("La descripción debe tener entre 20 y 2000 caracteres."),
   body("healthDetails").optional({ checkFalsy: true }).trim().isLength({ max: 1000 }),
-  body("isNeutered")
-    .optional()
-    .toBoolean(),
-  body("isVaccinated")
-    .optional()
-    .toBoolean(),
-  body("isDewormed")
-    .optional()
-    .toBoolean(),
-  body("specialNeeds")
-    .optional()
-    .toBoolean(),
+  optionalBoolean("isNeutered"),
+  optionalBoolean("isVaccinated"),
+  optionalBoolean("isDewormed"),
+  optionalBoolean("specialNeeds"),
   body("specialNeedsDescription").optional({ checkFalsy: true }).trim().isLength({ max: 1000 }),
   body("modality")
     .isIn(Object.values(Modality))
@@ -83,10 +92,10 @@ export const updateAnimalValidation = [
   body("approximateAgeMonths").optional({ checkFalsy: true }).isInt({ min: 1, max: 360 }).toInt(),
   body("description").optional().trim().isLength({ min: 20, max: 2000 }),
   body("healthDetails").optional({ checkFalsy: true }).trim().isLength({ max: 1000 }),
-  body("isNeutered").optional().toBoolean(),
-  body("isVaccinated").optional().toBoolean(),
-  body("isDewormed").optional().toBoolean(),
-  body("specialNeeds").optional().toBoolean(),
+  optionalBoolean("isNeutered"),
+  optionalBoolean("isVaccinated"),
+  optionalBoolean("isDewormed"),
+  optionalBoolean("specialNeeds"),
   body("specialNeedsDescription").optional({ checkFalsy: true }).trim().isLength({ max: 1000 }),
   body("modality").optional().isIn(Object.values(Modality)),
   body("province").optional().trim().notEmpty(),

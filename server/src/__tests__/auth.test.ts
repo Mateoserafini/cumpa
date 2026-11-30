@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import request from "supertest";
 import app from "../app";
 import { db, resetMockDb } from "./mockDb";
-import { seedUser } from "./helpers";
+import { seedUser, makeOneTimeToken } from "./helpers";
 import { Role } from "@prisma/client";
 import { loginRateLimiter } from "../middlewares/rateLimiter.middleware";
 
@@ -145,7 +145,7 @@ describe("Auth Integration Tests (/api/auth)", () => {
 
   describe("GET /api/auth/verify-email/:token", () => {
     it("debe confirmar el email y habilitar la cuenta con un token válido", async () => {
-      const token = "token_de_verificacion_seguro_12345";
+      const token = makeOneTimeToken();
       const user = await seedUser({
         email: "pendiente.verificar@cumpa.org",
         isEmailVerified: false,
@@ -163,7 +163,7 @@ describe("Auth Integration Tests (/api/auth)", () => {
     });
 
     it("debe devolver 400 si el token de verificación no existe o ya fue usado", async () => {
-      const response = await request(app).get("/api/auth/verify-email/token-inexistente-xyz");
+      const response = await request(app).get(`/api/auth/verify-email/${makeOneTimeToken()}`);
 
       expect(response.status).toBe(400);
       expect(response.body.message).toMatch(/inválido o ya fue utilizado/i);
@@ -190,7 +190,7 @@ describe("Auth Integration Tests (/api/auth)", () => {
     });
 
     it("debe actualizar la contraseña y permitir login con la nueva clave", async () => {
-      const resetToken = "token_reset_clave_abcdef";
+      const resetToken = makeOneTimeToken();
       const user = await seedUser({
         email: "reseteador@cumpa.org",
         isEmailVerified: true,
@@ -224,7 +224,7 @@ describe("Auth Integration Tests (/api/auth)", () => {
       const response = await request(app)
         .post("/api/auth/reset-password")
         .send({
-          token: "token-falso",
+          token: makeOneTimeToken(), // formato válido pero inexistente
           newPassword: "Password123!",
         });
 
@@ -233,7 +233,7 @@ describe("Auth Integration Tests (/api/auth)", () => {
     });
 
     it("debe rechazar reset-password con contraseña débil (400) e impedir reutilizar un token ya consumido (400)", async () => {
-      const resetToken = "single_use_reset_token_999";
+      const resetToken = makeOneTimeToken();
       await seedUser({
         email: "singleuse@cumpa.org",
         isEmailVerified: true,

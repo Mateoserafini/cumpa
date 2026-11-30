@@ -4,6 +4,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  // En Vercel/Neon se recomienda el endpoint "-pooler" con ?pgbouncer=true&connection_limit=1
   url      = env("DATABASE_URL")
 }
 
@@ -122,9 +123,13 @@ model User {
   address              String?
   avatarUrl            String?
   isEmailVerified      Boolean               @default(false)
-  verificationToken    String?
-  resetPasswordToken   String?
+  // Los tokens se guardan hasheados (SHA-256); el valor en claro solo viaja por email.
+  verificationToken    String?               @unique
+  verificationExpires  DateTime?
+  resetPasswordToken   String?               @unique
   resetPasswordExpires DateTime?
+  // Se incrementa al cambiar la contraseña para invalidar los JWT emitidos antes.
+  tokenVersion         Int                   @default(0)
 
   // Relaciones
   institutionalProfile InstitutionalProfile?
@@ -191,7 +196,7 @@ model Animal {
   // Relaciones
   images                  AnimalImage[]
   adoptionRequests        AdoptionRequest[]
-  followUp                FollowUp?
+  followUps               FollowUp[]
 
   createdAt               DateTime          @default(now())
   updatedAt               DateTime          @updatedAt
@@ -201,6 +206,7 @@ model Animal {
   @@index([species, status])
   @@index([province, city])
   @@index([modality])
+  @@index([status, createdAt])
   @@map("animals")
 }
 
@@ -248,7 +254,7 @@ model AdoptionRequest {
 
 model FollowUp {
   id                 String           @id @default(uuid())
-  animalId           String           @unique
+  animalId           String
   animal             Animal           @relation(fields: [animalId], references: [id])
   adopterId          String
   adopter            User             @relation("AdopterFollowUps", fields: [adopterId], references: [id])
@@ -265,6 +271,7 @@ model FollowUp {
   updatedAt          DateTime         @updatedAt
   deletedAt          DateTime?
 
+  @@index([animalId])
   @@index([adopterId])
   @@index([guardianId])
   @@index([status])
@@ -284,6 +291,7 @@ model FollowUpReport {
   status             ReportStatus @default(PENDIENTE)
   reminderSentAt     DateTime?
   alertSentAt        DateTime?
+  criticalAlertSentAt DateTime?
   reviewedByGuardian Boolean      @default(false)
   guardianFeedback   String?      @db.Text
 
@@ -291,7 +299,7 @@ model FollowUpReport {
   updatedAt          DateTime     @updatedAt
 
   @@unique([followUpId, monthNumber])
-  @@index([dueDate, status])
+  @@index([status, dueDate])
   @@map("follow_up_reports")
 }
 
@@ -314,5 +322,18 @@ model Report {
 
   @@index([targetType, targetId])
   @@index([status])
+  @@index([reporterId])
   @@map("reports")
+}
+
+// Contadores de rate limiting compartidos entre instancias serverless.
+model RateLimitHit {
+  key          String    @id
+  count        Int       @default(0)
+  windowStart  DateTime  @default(now())
+  blockedUntil DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@index([windowStart])
+  @@map("rate_limit_hits")
 }

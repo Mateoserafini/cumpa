@@ -5,11 +5,12 @@ import {
   createAnimalValidation,
   updateAnimalValidation,
   updateAnimalStatusValidation,
+  animalIdParamValidation,
 } from "./animals.validation";
 import { validateRequest } from "../../middlewares/validateRequest.middleware";
-import { authenticateToken } from "../../middlewares/auth.middleware";
+import { authenticateToken, optionalAuthenticate } from "../../middlewares/auth.middleware";
 import { requireVerifiedPublisher } from "../../middlewares/roles.middleware";
-import { upload } from "../../config/cloudinary.config";
+import { uploadImages, verifyFileSignatures, MAX_ANIMAL_IMAGES } from "../../config/cloudinary.config";
 
 const router = Router();
 
@@ -19,15 +20,22 @@ router.get("/", getAnimalsValidation, validateRequest, animalsController.getAnim
 // Mis publicaciones (privado) - DEBE ir antes de /:id para no ser interpretado como id
 router.get("/my-publications", authenticateToken, animalsController.getMyPublications);
 
-// Ficha técnica individual (público)
-router.get("/:id", animalsController.getAnimalById);
+// Ficha técnica individual (pública para estados visibles; el dueño o un admin ven también las pausadas)
+router.get(
+  "/:id",
+  optionalAuthenticate,
+  animalIdParamValidation,
+  validateRequest,
+  animalsController.getAnimalById
+);
 
 // Publicar animal (privado - requiere cuenta particular o institucional verificada)
 router.post(
   "/",
   authenticateToken,
   requireVerifiedPublisher,
-  upload.array("images", 5),
+  uploadImages.array("images", MAX_ANIMAL_IMAGES),
+  verifyFileSignatures("image"),
   createAnimalValidation,
   validateRequest,
   animalsController.createAnimal
@@ -52,6 +60,12 @@ router.patch(
 );
 
 // Baja lógica
-router.delete("/:id", authenticateToken, animalsController.deleteAnimal);
+router.delete(
+  "/:id",
+  authenticateToken,
+  animalIdParamValidation,
+  validateRequest,
+  animalsController.deleteAnimal
+);
 
 export default router;

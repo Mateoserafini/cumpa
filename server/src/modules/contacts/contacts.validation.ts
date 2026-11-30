@@ -35,7 +35,17 @@ export const updateApplicationStatusValidation = [
     .isIn([RequestStatus.EN_REVISION, RequestStatus.APROBADA, RequestStatus.RECHAZADA])
     .withMessage("El nuevo estado debe ser EN_REVISION, APROBADA o RECHAZADA."),
   body("rejectionReason")
+    .if(body("status").equals(RequestStatus.RECHAZADA))
+    .isString()
+    .withMessage("Debe indicar el motivo del rechazo.")
+    .bail()
+    .trim()
+    .isLength({ min: 5, max: 500 })
+    .withMessage("El motivo del rechazo debe tener entre 5 y 500 caracteres."),
+  body("rejectionReason")
     .optional({ checkFalsy: true })
+    .isString()
+    .bail()
     .trim()
     .isLength({ max: 500 })
     .withMessage("El motivo de rechazo no puede exceder los 500 caracteres."),

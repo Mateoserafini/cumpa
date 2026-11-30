@@ -1,3 +1,16 @@
+/**
+ * Emulador en memoria de Prisma Client para los tests (sin base de datos real).
+ *
+ * Implementa de forma genérica la semántica de Prisma que usa la aplicación:
+ * - where con operadores (equals, in, notIn, not, gt/gte/lt/lte, contains/startsWith/endsWith,
+ *   mode insensitive), AND/OR/NOT y filtros sobre relaciones (to-one y some/every/none).
+ * - include / select anidados (con where, orderBy y take en relaciones) y _count.
+ * - create/createMany/update/updateMany/upsert/delete/deleteMany con `increment`/`decrement`.
+ * - Restricciones únicas (P2002), registro inexistente en update (P2025) y los índices únicos
+ *   parciales de la migración (una postulación activa por postulante/animal y un seguimiento
+ *   activo por animal).
+ * - $transaction interactiva con ROLLBACK si el callback lanza un error.
+ */
 import crypto from "crypto";
 import {
   Role,
@@ -30,8 +43,10 @@ export interface MockUser {
   avatarUrl: string | null;
   isEmailVerified: boolean;
   verificationToken: string | null;
+  verificationExpires?: Date | null;
   resetPasswordToken: string | null;
   resetPasswordExpires: Date | null;
+  tokenVersion?: number;
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
@@ -135,6 +150,7 @@ export interface MockFollowUpReport {
   status: ReportStatus;
   reminderSentAt: Date | null;
   alertSentAt: Date | null;
+  criticalAlertSentAt?: Date | null;
   reviewedByGuardian: boolean;
   guardianFeedback: string | null;
   createdAt: Date;
@@ -157,6 +173,14 @@ export interface MockReport {
   deletedAt: Date | null;
 }
 
+export interface MockRateLimitHit {
+  key: string;
+  count: number;
+  windowStart: Date;
+  blockedUntil: Date | null;
+  updatedAt: Date;
+}
+
 // In-memory collections
 export const db = {
   users: [] as MockUser[],
@@ -167,862 +191,621 @@ export const db = {
   followUps: [] as MockFollowUp[],
   followUpReports: [] as MockFollowUpReport[],
   reports: [] as MockReport[],
+  rateLimitHits: [] as MockRateLimitHit[],
 };
 
+type CollectionName = keyof typeof db;
+
 export function resetMockDb() {
-  db.users = [];
-  db.institutionalProfiles = [];
-  db.animals = [];
-  db.animalImages = [];
-  db.adoptionRequests = [];
-  db.followUps = [];
-  db.followUpReports = [];
-  db.reports = [];
+  for (const key of Object.keys(db) as CollectionName[]) {
+    (db as any)[key] = [];
+  }
 }
 
-function matchesFilter(val: any, filter: any): boolean {
+// ====================================================================
+// Esquema: colecciones, relaciones, defaults y restricciones únicas
+// ====================================================================
+
+interface RelationSpec {
+  target: CollectionName;
+  kind: "one" | "many";
+  /** Campo del registro actual. */
+  localKey: string;
+  /** Campo del registro relacionado. */
+  foreignKey: string;
+}
+
+const RELATIONS: Record<CollectionName, Record<string, RelationSpec>> = {
+  users: {
+    institutionalProfile: { target: "institutionalProfiles", kind: "one", localKey: "id", foreignKey: "userId" },
+    publishedAnimals: { target: "animals", kind: "many", localKey: "id", foreignKey: "publisherId" },
+    adoptionRequests: { target: "adoptionRequests", kind: "many", localKey: "id", foreignKey: "applicantId" },
+    adoptionsAsAdopter: { target: "followUps", kind: "many", localKey: "id", foreignKey: "adopterId" },
+    adoptionsAsGuardian: { target: "followUps", kind: "many", localKey: "id", foreignKey: "guardianId" },
+    submittedReports: { target: "reports", kind: "many", localKey: "id", foreignKey: "reporterId" },
+  },
+  institutionalProfiles: {
+    user: { target: "users", kind: "one", localKey: "userId", foreignKey: "id" },
+  },
+  animals: {
+    publisher: { target: "users", kind: "one", localKey: "publisherId", foreignKey: "id" },
+    images: { target: "animalImages", kind: "many", localKey: "id", foreignKey: "animalId" },
+    adoptionRequests: { target: "adoptionRequests", kind: "many", localKey: "id", foreignKey: "animalId" },
+    followUps: { target: "followUps", kind: "many", localKey: "id", foreignKey: "animalId" },
+  },
+  animalImages: {
+    animal: { target: "animals", kind: "one", localKey: "animalId", foreignKey: "id" },
+  },
+  adoptionRequests: {
+    animal: { target: "animals", kind: "one", localKey: "animalId", foreignKey: "id" },
+    applicant: { target: "users", kind: "one", localKey: "applicantId", foreignKey: "id" },
+  },
+  followUps: {
+    animal: { target: "animals", kind: "one", localKey: "animalId", foreignKey: "id" },
+    adopter: { target: "users", kind: "one", localKey: "adopterId", foreignKey: "id" },
+    guardian: { target: "users", kind: "one", localKey: "guardianId", foreignKey: "id" },
+    reports: { target: "followUpReports", kind: "many", localKey: "id", foreignKey: "followUpId" },
+  },
+  followUpReports: {
+    followUp: { target: "followUps", kind: "one", localKey: "followUpId", foreignKey: "id" },
+  },
+  reports: {
+    reporter: { target: "users", kind: "one", localKey: "reporterId", foreignKey: "id" },
+  },
+  rateLimitHits: {},
+};
+
+function defaultsFor(collection: CollectionName): Record<string, any> {
+  const now = new Date();
+  const base = { createdAt: now, updatedAt: now };
+  switch (collection) {
+    case "users":
+      return {
+        ...base,
+        id: crypto.randomUUID(),
+        passwordHash: null,
+        googleId: null,
+        role: Role.PARTICULAR,
+        phone: null,
+        address: null,
+        avatarUrl: null,
+        isEmailVerified: false,
+        verificationToken: null,
+        verificationExpires: null,
+        resetPasswordToken: null,
+        resetPasswordExpires: null,
+        tokenVersion: 0,
+        deletedAt: null,
+      };
+    case "institutionalProfiles":
+      return {
+        ...base,
+        id: crypto.randomUUID(),
+        verificationStatus: VerificationStatus.PENDIENTE,
+        verificationNotes: null,
+        verifiedAt: null,
+        verifiedByAdminId: null,
+        documentUrl: null,
+        websiteUrl: null,
+        instagramUrl: null,
+        deletedAt: null,
+      };
+    case "animals":
+      return {
+        ...base,
+        id: crypto.randomUUID(),
+        breed: null,
+        approximateAgeMonths: null,
+        healthDetails: null,
+        isNeutered: false,
+        isVaccinated: false,
+        isDewormed: false,
+        specialNeeds: false,
+        specialNeedsDescription: null,
+        modality: Modality.ADOPCION_DEFINITIVA,
+        status: AnimalStatus.DISPONIBLE,
+        deletedAt: null,
+      };
+    case "animalImages":
+      return { createdAt: now, id: crypto.randomUUID(), isMain: false, order: 0 };
+    case "adoptionRequests":
+      return {
+        ...base,
+        id: crypto.randomUUID(),
+        type: Modality.ADOPCION_DEFINITIVA,
+        status: RequestStatus.PENDIENTE,
+        address: null,
+        hasOtherPets: false,
+        hasYard: false,
+        housingType: null,
+        landlordAllowsPets: null,
+        rejectionReason: null,
+        deletedAt: null,
+      };
+    case "followUps":
+      return {
+        ...base,
+        id: crypto.randomUUID(),
+        startDate: now,
+        durationMonths: 6,
+        status: FollowUpStatus.ACTIVO,
+        deletedAt: null,
+      };
+    case "followUpReports":
+      return {
+        ...base,
+        id: crypto.randomUUID(),
+        submittedAt: null,
+        imageUrl: null,
+        imagePublicId: null,
+        notes: null,
+        status: ReportStatus.PENDIENTE,
+        reminderSentAt: null,
+        alertSentAt: null,
+        criticalAlertSentAt: null,
+        reviewedByGuardian: false,
+        guardianFeedback: null,
+      };
+    case "reports":
+      return {
+        ...base,
+        id: crypto.randomUUID(),
+        status: ReportReviewStatus.PENDIENTE,
+        resolutionNotes: null,
+        resolvedByAdminId: null,
+        resolvedAt: null,
+        deletedAt: null,
+      };
+    case "rateLimitHits":
+      return { count: 0, windowStart: now, blockedUntil: null, updatedAt: now };
+  }
+}
+
+interface UniqueConstraint {
+  fields: string[];
+  /** Índice parcial: solo aplica a filas que cumplen la condición. */
+  when?: (row: any) => boolean;
+}
+
+const ACTIVE_REQUEST = [RequestStatus.PENDIENTE, RequestStatus.EN_REVISION] as string[];
+const ACTIVE_FOLLOWUP = [FollowUpStatus.ACTIVO, FollowUpStatus.EN_MORA, FollowUpStatus.ALERTA_DISPARADA] as string[];
+
+const UNIQUES: Record<CollectionName, UniqueConstraint[]> = {
+  users: [
+    { fields: ["id"] },
+    { fields: ["email"] },
+    { fields: ["googleId"] },
+    { fields: ["verificationToken"] },
+    { fields: ["resetPasswordToken"] },
+  ],
+  institutionalProfiles: [{ fields: ["id"] }, { fields: ["userId"] }, { fields: ["cuit"] }],
+  animals: [{ fields: ["id"] }],
+  animalImages: [{ fields: ["id"] }],
+  adoptionRequests: [
+    { fields: ["id"] },
+    {
+      fields: ["animalId", "applicantId"],
+      when: (r) => ACTIVE_REQUEST.includes(r.status) && r.deletedAt === null,
+    },
+  ],
+  followUps: [
+    { fields: ["id"] },
+    { fields: ["animalId"], when: (r) => ACTIVE_FOLLOWUP.includes(r.status) && r.deletedAt === null },
+  ],
+  followUpReports: [{ fields: ["id"] }, { fields: ["followUpId", "monthNumber"] }],
+  reports: [{ fields: ["id"] }],
+  rateLimitHits: [{ fields: ["key"] }],
+};
+
+function prismaError(code: string, message: string): Error {
+  return Object.assign(new Error(message), { code, name: "PrismaClientKnownRequestError" });
+}
+
+function assertUnique(collection: CollectionName, candidate: any, ignore?: any) {
+  for (const constraint of UNIQUES[collection]) {
+    if (constraint.when && !constraint.when(candidate)) continue;
+    const values = constraint.fields.map((f) => candidate[f]);
+    if (values.some((v) => v === null || v === undefined)) continue;
+    const clash = (db[collection] as any[]).some(
+      (row) =>
+        row !== ignore &&
+        (!constraint.when || constraint.when(row)) &&
+        constraint.fields.every((f, i) => valuesEqual(row[f], values[i]))
+    );
+    if (clash) {
+      throw prismaError("P2002", `Unique constraint failed on the fields: (${constraint.fields.join(", ")})`);
+    }
+  }
+}
+
+// ====================================================================
+// Motor de filtros
+// ====================================================================
+
+function valuesEqual(a: any, b: any): boolean {
+  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
+  return a === b;
+}
+
+function compare(a: any, b: any): number {
+  const av = a instanceof Date ? a.getTime() : a;
+  const bv = b instanceof Date ? b.getTime() : b;
+  if (av === bv) return 0;
+  if (av === null || av === undefined) return -1;
+  if (bv === null || bv === undefined) return 1;
+  return av < bv ? -1 : 1;
+}
+
+const FILTER_OPERATORS = new Set([
+  "equals",
+  "in",
+  "notIn",
+  "not",
+  "gt",
+  "gte",
+  "lt",
+  "lte",
+  "contains",
+  "startsWith",
+  "endsWith",
+  "mode",
+]);
+
+function isOperatorObject(filter: any): boolean {
+  return (
+    filter !== null &&
+    typeof filter === "object" &&
+    !(filter instanceof Date) &&
+    !Array.isArray(filter) &&
+    Object.keys(filter).length > 0 &&
+    Object.keys(filter).every((k) => FILTER_OPERATORS.has(k))
+  );
+}
+
+/** Evalúa un filtro de campo escalar de Prisma. */
+export function matchesFilter(val: any, filter: any): boolean {
   if (filter === undefined) return true;
-  if (filter === null) return val === null;
-  if (typeof filter === "object") {
-    if ("in" in filter) {
-      return Array.isArray(filter.in) && filter.in.includes(val);
+  if (filter === null) return val === null || val === undefined;
+  if (!isOperatorObject(filter)) {
+    if (typeof filter === "object" && !(filter instanceof Date)) {
+      // Prisma rechazaría un objeto que no es un filtro válido
+      throw prismaError("P2009", "Invalid filter object");
     }
-    if ("not" in filter) {
-      return val !== filter.not;
-    }
-    if ("gt" in filter) {
-      return val instanceof Date && filter.gt instanceof Date ? val > filter.gt : val > filter.gt;
-    }
-    if ("contains" in filter) {
-      const mode = filter.mode || "default";
-      const source = String(val || "");
-      const target = String(filter.contains || "");
-      return mode === "insensitive"
-        ? source.toLowerCase().includes(target.toLowerCase())
-        : source.includes(target);
-    }
+    return valuesEqual(val, filter);
   }
-  return val === filter;
-}
 
-function filterAnimalsWhere(animal: MockAnimal, where: any): boolean {
-  if (!where) return true;
-  if (where.deletedAt === null && animal.deletedAt !== null) return false;
-  if (where.status && !matchesFilter(animal.status, where.status)) return false;
-  if (where.species && !matchesFilter(animal.species, where.species)) return false;
-  if (where.sex && !matchesFilter(animal.sex, where.sex)) return false;
-  if (where.size && !matchesFilter(animal.size, where.size)) return false;
-  if (where.ageCategory && !matchesFilter(animal.ageCategory, where.ageCategory)) return false;
-  if (where.modality && !matchesFilter(animal.modality, where.modality)) return false;
-  if (where.province && !matchesFilter(animal.province, where.province)) return false;
-  if (where.city && !matchesFilter(animal.city, where.city)) return false;
-  if (where.publisherId && !matchesFilter(animal.publisherId, where.publisherId)) return false;
-  if (where.id && !matchesFilter(animal.id, where.id)) return false;
+  const insensitive = filter.mode === "insensitive";
+  const norm = (v: any) => (insensitive && typeof v === "string" ? v.toLowerCase() : v);
 
-  if (where.OR && Array.isArray(where.OR)) {
-    const orMatches = where.OR.some((orClause: any) => {
-      for (const [key, filter] of Object.entries(orClause)) {
-        if (matchesFilter((animal as any)[key], filter)) return true;
-      }
+  if ("equals" in filter && !valuesEqual(norm(val), norm(filter.equals))) return false;
+  if ("in" in filter && !(filter.in as any[]).some((x) => valuesEqual(val, x))) return false;
+  if ("notIn" in filter && (filter.notIn as any[]).some((x) => valuesEqual(val, x))) return false;
+  if ("not" in filter) {
+    const n = filter.not;
+    if (isOperatorObject(n)) {
+      if (matchesFilter(val, n)) return false;
+    } else if (n === null) {
+      if (val === null || val === undefined) return false;
+    } else if (valuesEqual(val, n)) {
       return false;
-    });
-    if (!orMatches) return false;
+    }
   }
-
+  if ("gt" in filter && !(val !== null && val !== undefined && compare(val, filter.gt) > 0)) return false;
+  if ("gte" in filter && !(val !== null && val !== undefined && compare(val, filter.gte) >= 0)) return false;
+  if ("lt" in filter && !(val !== null && val !== undefined && compare(val, filter.lt) < 0)) return false;
+  if ("lte" in filter && !(val !== null && val !== undefined && compare(val, filter.lte) <= 0)) return false;
+  if ("contains" in filter && !String(norm(val ?? "")).includes(String(norm(filter.contains)))) return false;
+  if ("startsWith" in filter && !String(norm(val ?? "")).startsWith(String(norm(filter.startsWith)))) return false;
+  if ("endsWith" in filter && !String(norm(val ?? "")).endsWith(String(norm(filter.endsWith)))) return false;
   return true;
 }
 
-function attachAnimalRelations(animal: MockAnimal, include: any) {
-  const result: any = { ...animal };
-  if (include?.images) {
-    let images = db.animalImages.filter((img) => img.animalId === animal.id);
-    if (include.images.orderBy?.order === "asc") {
-      images = images.sort((a, b) => a.order - b.order);
+function relatedOne(collection: CollectionName, row: any, rel: RelationSpec): any | null {
+  return (db[rel.target] as any[]).find((r) => valuesEqual(r[rel.foreignKey], row[rel.localKey])) || null;
+}
+
+function relatedMany(collection: CollectionName, row: any, rel: RelationSpec): any[] {
+  return (db[rel.target] as any[]).filter((r) => valuesEqual(r[rel.foreignKey], row[rel.localKey]));
+}
+
+export function matchWhere(collection: CollectionName, row: any, where: any): boolean {
+  if (!where) return true;
+  for (const [key, cond] of Object.entries(where)) {
+    if (cond === undefined) continue;
+    if (key === "AND") {
+      const list = Array.isArray(cond) ? cond : [cond];
+      if (!list.every((w) => matchWhere(collection, row, w))) return false;
+      continue;
     }
-    if (include.images.take) {
-      images = images.slice(0, include.images.take);
+    if (key === "OR") {
+      if (!(cond as any[]).some((w) => matchWhere(collection, row, w))) return false;
+      continue;
     }
-    result.images = images;
-  }
-  if (include?.publisher) {
-    const pub = db.users.find((u) => u.id === animal.publisherId);
-    if (pub) {
-      const pubResult: any = {
-        id: pub.id,
-        name: pub.name,
-        email: pub.email,
-        role: pub.role,
-        province: pub.province,
-        city: pub.city,
-        avatarUrl: pub.avatarUrl,
-        createdAt: pub.createdAt,
-      };
-      if (include.publisher.select?.institutionalProfile) {
-        const inst = db.institutionalProfiles.find((ip) => ip.userId === pub.id);
-        pubResult.institutionalProfile = inst
-          ? {
-              legalName: inst.legalName,
-              cuit: inst.cuit,
-              verificationStatus: inst.verificationStatus,
-              websiteUrl: inst.websiteUrl,
-              instagramUrl: inst.instagramUrl,
-            }
-          : null;
+    if (key === "NOT") {
+      const list = Array.isArray(cond) ? cond : [cond];
+      if (list.some((w) => matchWhere(collection, row, w))) return false;
+      continue;
+    }
+
+    const rel = RELATIONS[collection][key];
+    if (rel) {
+      if (rel.kind === "one") {
+        const related = relatedOne(collection, row, rel);
+        const c: any = cond;
+        if (c === null || c?.is === null) {
+          if (related !== null) return false;
+          continue;
+        }
+        const nested = c?.is ?? c?.isNot ?? c;
+        if (!related) return false;
+        const ok = matchWhere(rel.target, related, nested);
+        if (c?.isNot ? ok : !ok) return false;
+      } else {
+        const items = relatedMany(collection, row, rel);
+        const c: any = cond;
+        if (c.some && !items.some((i) => matchWhere(rel.target, i, c.some))) return false;
+        if (c.every && !items.every((i) => matchWhere(rel.target, i, c.every))) return false;
+        if (c.none && items.some((i) => matchWhere(rel.target, i, c.none))) return false;
       }
-      result.publisher = pubResult;
+      continue;
     }
+
+    // Clave compuesta de unique (ej. followUpId_monthNumber)
+    if (key.includes("_") && cond && typeof cond === "object" && !isOperatorObject(cond) && !(cond instanceof Date)) {
+      if (!Object.entries(cond as any).every(([k, v]) => valuesEqual(row[k], v))) return false;
+      continue;
+    }
+
+    if (!matchesFilter(row[key], cond)) return false;
   }
-  if (include?._count?.select?.adoptionRequests) {
-    const reqFilter = include._count.select.adoptionRequests;
-    const reqWhere = typeof reqFilter === "object" ? reqFilter.where : undefined;
-    const matchingRequests = db.adoptionRequests.filter((req) => {
-      if (req.animalId !== animal.id) return false;
-      if (reqWhere?.deletedAt === null && req.deletedAt !== null) return false;
-      if (reqWhere?.status && !matchesFilter(req.status, reqWhere.status)) return false;
-      return true;
-    });
-    result._count = {
-      adoptionRequests: matchingRequests.length,
-    };
+  return true;
+}
+
+// ====================================================================
+// Proyección (include / select / _count / orderBy / take)
+// ====================================================================
+
+function sortRows(rows: any[], orderBy: any): any[] {
+  if (!orderBy) return rows;
+  const orders = Array.isArray(orderBy) ? orderBy : [orderBy];
+  return [...rows].sort((a, b) => {
+    for (const o of orders) {
+      const [field, dir] = Object.entries(o)[0] as [string, string];
+      const c = compare(a[field], b[field]);
+      if (c !== 0) return dir === "desc" ? -c : c;
+    }
+    return 0;
+  });
+}
+
+function projectRelation(collection: CollectionName, row: any, relName: string, arg: any): any {
+  const rel = RELATIONS[collection][relName];
+  if (rel.kind === "one") {
+    const related = relatedOne(collection, row, rel);
+    return related ? project(rel.target, related, arg === true ? undefined : arg) : null;
+  }
+  let items = relatedMany(collection, row, rel);
+  if (arg && arg !== true) {
+    if (arg.where) items = items.filter((i) => matchWhere(rel.target, i, arg.where));
+    items = sortRows(items, arg.orderBy);
+    if (arg.skip) items = items.slice(arg.skip);
+    if (arg.take !== undefined) items = items.slice(0, arg.take);
+  }
+  return items.map((i) => project(rel.target, i, arg === true ? undefined : arg));
+}
+
+function projectCount(collection: CollectionName, row: any, arg: any): Record<string, number> {
+  const result: Record<string, number> = {};
+  const select = arg === true ? Object.fromEntries(Object.keys(RELATIONS[collection]).map((k) => [k, true])) : arg.select;
+  for (const [relName, relArg] of Object.entries(select || {})) {
+    const rel = RELATIONS[collection][relName];
+    if (!rel || rel.kind !== "many") continue;
+    let items = relatedMany(collection, row, rel);
+    if (relArg && relArg !== true && (relArg as any).where) {
+      items = items.filter((i) => matchWhere(rel.target, i, (relArg as any).where));
+    }
+    result[relName] = items.length;
   }
   return result;
 }
 
-function attachFollowUpRelations(followUp: MockFollowUp, include: any) {
-  const res: any = { ...followUp };
-  if (include?.reports) {
-    res.reports = db.followUpReports
-      .filter((r) => r.followUpId === followUp.id)
-      .sort((a, b) => a.monthNumber - b.monthNumber);
+function project(collection: CollectionName, row: any, args?: { select?: any; include?: any }): any {
+  if (args?.select) {
+    const out: any = {};
+    for (const [key, val] of Object.entries(args.select)) {
+      if (!val) continue;
+      if (key === "_count") out._count = projectCount(collection, row, val);
+      else if (RELATIONS[collection][key]) out[key] = projectRelation(collection, row, key, val);
+      else out[key] = row[key];
+    }
+    return out;
   }
-  if (include?.animal) {
-    const animal = db.animals.find((a) => a.id === followUp.animalId);
-    if (animal) {
-      const animalImages = db.animalImages.filter((img) => img.animalId === animal.id);
-      res.animal = {
-        id: animal.id,
-        name: animal.name,
-        species: animal.species,
-        images: animalImages.map((img) => ({ url: img.url })),
-      };
-    } else {
-      res.animal = null;
+  const out: any = { ...row };
+  if (args?.include) {
+    for (const [key, val] of Object.entries(args.include)) {
+      if (!val) continue;
+      if (key === "_count") out._count = projectCount(collection, row, val);
+      else if (RELATIONS[collection][key]) out[key] = projectRelation(collection, row, key, val);
     }
   }
-  if (include?.guardian) {
-    const guardian = db.users.find((u) => u.id === followUp.guardianId);
-    if (guardian) {
-      res.guardian = {
-        id: guardian.id,
-        name: guardian.name,
-        email: guardian.email,
-        phone: guardian.phone,
-      };
-    } else {
-      res.guardian = null;
-    }
-  }
-  if (include?.adopter) {
-    const adopter = db.users.find((u) => u.id === followUp.adopterId);
-    if (adopter) {
-      res.adopter = {
-        id: adopter.id,
-        name: adopter.name,
-        email: adopter.email,
-        phone: adopter.phone,
-      };
-    } else {
-      res.adopter = null;
-    }
-  }
-  return res;
+  return out;
 }
 
-export const mockPrisma: any = {
-  user: {
-    async findFirst({ where, select, include }: any = {}) {
-      const found = db.users.find((u) => {
-        if (where?.id && !matchesFilter(u.id, where.id)) return false;
-        if (where?.email && !matchesFilter(u.email, where.email)) return false;
-        if (where?.googleId && !matchesFilter(u.googleId, where.googleId)) return false;
-        if (where?.verificationToken && !matchesFilter(u.verificationToken, where.verificationToken)) return false;
-        if (where?.resetPasswordToken && !matchesFilter(u.resetPasswordToken, where.resetPasswordToken)) return false;
-        if (where?.resetPasswordExpires && !matchesFilter(u.resetPasswordExpires, where.resetPasswordExpires)) return false;
-        if (where?.deletedAt === null && u.deletedAt !== null) return false;
-        if (where?.OR && Array.isArray(where.OR)) {
-          const orMatches = where.OR.some((clause: any) =>
-            Object.entries(clause).every(([k, v]) => matchesFilter((u as any)[k], v))
-          );
-          if (!orMatches) return false;
-        }
-        return true;
-      });
-      if (!found) return null;
-      const res: any = { ...found };
-      if (include?.institutionalProfile) {
-        res.institutionalProfile = db.institutionalProfiles.find((ip) => ip.userId === found.id) || null;
-      }
-      if (select) {
-        const selected: any = {};
-        for (const k of Object.keys(select)) {
-          if (select[k]) selected[k] = res[k];
-        }
-        return selected;
-      }
-      return res;
+// ====================================================================
+// Escritura
+// ====================================================================
+
+function applyData(current: any, data: any): any {
+  const next = { ...current };
+  for (const [key, val] of Object.entries(data || {})) {
+    if (val === undefined) continue;
+    if (val !== null && typeof val === "object" && !(val instanceof Date) && !Array.isArray(val)) {
+      const v: any = val;
+      if ("increment" in v) next[key] = (next[key] ?? 0) + v.increment;
+      else if ("decrement" in v) next[key] = (next[key] ?? 0) - v.decrement;
+      else if ("multiply" in v) next[key] = (next[key] ?? 0) * v.multiply;
+      else if ("set" in v) next[key] = v.set;
+      else next[key] = val;
+      continue;
+    }
+    next[key] = val;
+  }
+  return next;
+}
+
+function buildRecord(collection: CollectionName, data: any): any {
+  const scalarData: any = {};
+  for (const [k, v] of Object.entries(data || {})) {
+    if (RELATIONS[collection][k]) continue; // escrituras anidadas no soportadas
+    if (v !== undefined) scalarData[k] = v;
+  }
+  return { ...defaultsFor(collection), ...scalarData };
+}
+
+function createModel(collection: CollectionName) {
+  const rows = () => db[collection] as any[];
+
+  const findAll = (where: any) => rows().filter((r) => matchWhere(collection, r, where));
+
+  return {
+    async findMany(args: any = {}) {
+      let list = findAll(args.where);
+      list = sortRows(list, args.orderBy);
+      if (args.skip) list = list.slice(args.skip);
+      if (args.take !== undefined) list = list.slice(0, args.take);
+      return list.map((r) => project(collection, r, args));
     },
 
-    async findUnique({ where, select, include }: any = {}) {
-      const found = db.users.find((u) => {
-        if (where?.id && u.id === where.id) return true;
-        if (where?.email && u.email === where.email) return true;
-        if (where?.googleId && u.googleId === where.googleId) return true;
-        return false;
-      });
-      if (!found) return null;
-      const res: any = { ...found };
-      if (include?.institutionalProfile) {
-        res.institutionalProfile = db.institutionalProfiles.find((ip) => ip.userId === found.id) || null;
+    async findFirst(args: any = {}) {
+      let list = findAll(args.where);
+      list = sortRows(list, args.orderBy);
+      return list.length ? project(collection, list[0], args) : null;
+    },
+
+    async findUnique(args: any = {}) {
+      const found = rows().find((r) => matchWhere(collection, r, args.where));
+      return found ? project(collection, found, args) : null;
+    },
+
+    async count(args: any = {}) {
+      return findAll(args.where).length;
+    },
+
+    async create(args: any) {
+      const record = buildRecord(collection, args.data);
+      assertUnique(collection, record);
+      rows().push(record);
+      return project(collection, record, args);
+    },
+
+    async createMany(args: any) {
+      const items = Array.isArray(args.data) ? args.data : [args.data];
+      for (const item of items) {
+        const record = buildRecord(collection, item);
+        assertUnique(collection, record);
+        rows().push(record);
       }
-      if (select) {
-        const selected: any = {};
-        for (const k of Object.keys(select)) {
-          if (select[k]) selected[k] = res[k];
-        }
-        return selected;
-      }
-      return res;
+      return { count: items.length };
     },
 
-    async create({ data }: any) {
-      const newUser: MockUser = {
-        id: crypto.randomUUID(),
-        email: data.email,
-        passwordHash: data.passwordHash || null,
-        googleId: data.googleId || null,
-        role: data.role || Role.PARTICULAR,
-        name: data.name,
-        phone: data.phone || null,
-        province: data.province,
-        city: data.city,
-        address: data.address || null,
-        avatarUrl: data.avatarUrl || null,
-        isEmailVerified: Boolean(data.isEmailVerified),
-        verificationToken: data.verificationToken || null,
-        resetPasswordToken: data.resetPasswordToken || null,
-        resetPasswordExpires: data.resetPasswordExpires || null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        deletedAt: null,
-      };
-      db.users.push(newUser);
-      return { ...newUser };
+    async update(args: any) {
+      const list = rows();
+      const idx = list.findIndex((r) => matchWhere(collection, r, args.where));
+      if (idx === -1) throw prismaError("P2025", "Record to update not found.");
+      const updated = applyData(list[idx], args.data);
+      if ("updatedAt" in updated) updated.updatedAt = new Date();
+      assertUnique(collection, updated, list[idx]);
+      list[idx] = updated;
+      return project(collection, updated, args);
     },
 
-    async update({ where, data }: any) {
-      const idx = db.users.findIndex((u) => u.id === where.id || u.email === where.email);
-      if (idx === -1) throw new Error("User not found for update");
-      const user = db.users[idx];
-      const updated: MockUser = {
-        ...user,
-        ...data,
-        updatedAt: new Date(),
-      };
-      db.users[idx] = updated;
-      return { ...updated };
-    },
-
-    async updateMany({ where, data }: any) {
+    async updateMany(args: any = {}) {
+      const list = rows();
       let count = 0;
-      db.users = db.users.map((u) => {
-        if (where?.resetPasswordExpires?.lt) {
-          if (!u.resetPasswordExpires || u.resetPasswordExpires >= where.resetPasswordExpires.lt) {
-            return u;
-          }
-        }
-        count += 1;
-        return {
-          ...u,
-          ...data,
-          updatedAt: new Date(),
-        };
-      });
-      return { count };
-    },
-
-    async count({ where }: any = {}) {
-      return db.users.filter((u) => {
-        if (where?.deletedAt === null && u.deletedAt !== null) return false;
-        if (where?.role && !matchesFilter(u.role, where.role)) return false;
-        return true;
-      }).length;
-    },
-  },
-
-  institutionalProfile: {
-    async findUnique({ where, include }: any) {
-      const found = db.institutionalProfiles.find((ip) => {
-        if (where?.userId && ip.userId === where.userId) return true;
-        if (where?.id && ip.id === where.id) return true;
-        if (where?.cuit && ip.cuit === where.cuit) return true;
-        return false;
-      });
-      if (!found) return null;
-      const res: any = { ...found };
-      if (include?.user) {
-        const u = db.users.find((usr) => usr.id === found.userId);
-        res.user = u
-          ? {
-              id: u.id,
-              email: u.email,
-              name: u.name,
-              phone: u.phone,
-              province: u.province,
-              city: u.city,
-              role: u.role,
-              createdAt: u.createdAt,
-            }
-          : null;
-      }
-      return res;
-    },
-
-    async findFirst({ where }: any = {}) {
-      const found = db.institutionalProfiles.find((ip) => {
-        if (where?.deletedAt === null && ip.deletedAt !== null) return false;
-        if (where?.cuit && ip.cuit !== where.cuit) return false;
-        if (where?.userId && !matchesFilter(ip.userId, where.userId)) return false;
-        return true;
-      });
-      return found ? { ...found } : null;
-    },
-
-    async findMany({ where, orderBy, include }: any = {}) {
-      let list = db.institutionalProfiles.filter((ip) => {
-        if (where?.deletedAt === null && ip.deletedAt !== null) return false;
-        if (where?.verificationStatus && ip.verificationStatus !== where.verificationStatus) return false;
-        return true;
-      });
-      if (orderBy?.createdAt === "asc") {
-        list = list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-      }
-      return list.map((ip) => {
-        const item: any = { ...ip };
-        if (include?.user) {
-          const u = db.users.find((usr) => usr.id === ip.userId);
-          if (u) {
-            item.user = {
-              id: u.id,
-              email: u.email,
-              name: u.name,
-              phone: u.phone,
-              province: u.province,
-              city: u.city,
-              role: u.role,
-              createdAt: u.createdAt,
-            };
-          }
-        }
-        return item;
-      });
-    },
-
-    async create({ data }: any) {
-      const newProfile: MockInstitutionalProfile = {
-        id: crypto.randomUUID(),
-        userId: data.userId,
-        legalName: data.legalName,
-        cuit: data.cuit,
-        verificationStatus: data.verificationStatus || VerificationStatus.PENDIENTE,
-        verificationNotes: data.verificationNotes || null,
-        verifiedAt: data.verifiedAt || null,
-        verifiedByAdminId: data.verifiedByAdminId || null,
-        documentUrl: data.documentUrl || null,
-        websiteUrl: data.websiteUrl || null,
-        instagramUrl: data.instagramUrl || null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        deletedAt: null,
-      };
-      db.institutionalProfiles.push(newProfile);
-      return { ...newProfile };
-    },
-
-    async update({ where, data }: any) {
-      const idx = db.institutionalProfiles.findIndex(
-        (ip) => ip.userId === where.userId || ip.id === where.id
-      );
-      if (idx === -1) throw new Error("InstitutionalProfile not found for update");
-      const updated = { ...db.institutionalProfiles[idx], ...data, updatedAt: new Date() };
-      db.institutionalProfiles[idx] = updated;
-      return { ...updated };
-    },
-  },
-
-  animal: {
-    async count({ where }: any = {}) {
-      return db.animals.filter((a) => filterAnimalsWhere(a, where)).length;
-    },
-
-    async findMany({ where, skip = 0, take = 50, orderBy, include }: any = {}) {
-      let filtered = db.animals.filter((a) => filterAnimalsWhere(a, where));
-      if (orderBy?.createdAt === "desc") {
-        filtered = filtered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      }
-      const pageSlice = filtered.slice(skip, skip + take);
-      return pageSlice.map((a) => attachAnimalRelations(a, include));
-    },
-
-    async findFirst({ where, include }: any = {}) {
-      const found = db.animals.find((a) => filterAnimalsWhere(a, where));
-      if (!found) return null;
-      return attachAnimalRelations(found, include);
-    },
-
-    async findUnique({ where, include }: any = {}) {
-      const found = db.animals.find((a) => {
-        if (where?.id && a.id === where.id) return true;
-        return false;
-      });
-      if (!found) return null;
-      return attachAnimalRelations(found, include);
-    },
-
-    async create({ data }: any) {
-      const newAnimal: MockAnimal = {
-        id: crypto.randomUUID(),
-        publisherId: data.publisherId,
-        name: data.name,
-        species: data.species,
-        breed: data.breed || null,
-        sex: data.sex,
-        size: data.size,
-        ageCategory: data.ageCategory,
-        approximateAgeMonths: data.approximateAgeMonths || null,
-        description: data.description,
-        healthDetails: data.healthDetails || null,
-        isNeutered: Boolean(data.isNeutered),
-        isVaccinated: Boolean(data.isVaccinated),
-        isDewormed: Boolean(data.isDewormed),
-        specialNeeds: Boolean(data.specialNeeds),
-        specialNeedsDescription: data.specialNeedsDescription || null,
-        modality: data.modality || Modality.ADOPCION_DEFINITIVA,
-        status: data.status || AnimalStatus.DISPONIBLE,
-        province: data.province,
-        city: data.city,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        deletedAt: null,
-      };
-      db.animals.push(newAnimal);
-      return { ...newAnimal };
-    },
-
-    async update({ where, data }: any) {
-      const idx = db.animals.findIndex((a) => a.id === where.id);
-      if (idx === -1) throw new Error("Animal not found for update");
-      const updated: MockAnimal = {
-        ...db.animals[idx],
-        ...data,
-        updatedAt: new Date(),
-      };
-      db.animals[idx] = updated;
-      return { ...updated };
-    },
-  },
-
-  animalImage: {
-    async createMany({ data }: any) {
-      const items = Array.isArray(data) ? data : [data];
-      const created = items.map((item: any) => {
-        const img: MockAnimalImage = {
-          id: crypto.randomUUID(),
-          animalId: item.animalId,
-          url: item.url,
-          publicId: item.publicId,
-          isMain: Boolean(item.isMain),
-          order: Number(item.order) || 0,
-          createdAt: new Date(),
-        };
-        db.animalImages.push(img);
-        return img;
-      });
-      return { count: created.length };
-    },
-  },
-
-  adoptionRequest: {
-    async findFirst({ where, include }: any = {}) {
-      const found = db.adoptionRequests.find((req) => {
-        if (where?.id && !matchesFilter(req.id, where.id)) return false;
-        if (where?.animalId && !matchesFilter(req.animalId, where.animalId)) return false;
-        if (where?.applicantId && !matchesFilter(req.applicantId, where.applicantId)) return false;
-        if (where?.status && !matchesFilter(req.status, where.status)) return false;
-        if (where?.deletedAt === null && req.deletedAt !== null) return false;
-        return true;
-      });
-      if (!found) return null;
-      const res: any = { ...found };
-      if (include?.animal) {
-        const animal = db.animals.find((a) => a.id === found.animalId);
-        res.animal = animal ? { ...animal } : null;
-      }
-      if (include?.applicant) {
-        const app = db.users.find((u) => u.id === found.applicantId);
-        res.applicant = app
-          ? {
-              id: app.id,
-              name: app.name,
-              email: app.email,
-              province: app.province,
-              city: app.city,
-              avatarUrl: app.avatarUrl,
-              createdAt: app.createdAt,
-            }
-          : null;
-      }
-      return res;
-    },
-
-    async findMany({ where, orderBy, include }: any = {}) {
-      let filtered = db.adoptionRequests.filter((req) => {
-        if (where?.animalId && req.animalId !== where.animalId) return false;
-        if (where?.applicantId && req.applicantId !== where.applicantId) return false;
-        if (where?.deletedAt === null && req.deletedAt !== null) return false;
-        return true;
-      });
-      if (orderBy?.createdAt === "desc") {
-        filtered = filtered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      }
-      return filtered.map((req) => {
-        const res: any = { ...req };
-        if (include?.applicant) {
-          const app = db.users.find((u) => u.id === req.applicantId);
-          res.applicant = app
-            ? {
-                id: app.id,
-                name: app.name,
-                email: app.email,
-                province: app.province,
-                city: app.city,
-                avatarUrl: app.avatarUrl,
-                createdAt: app.createdAt,
-              }
-            : null;
-        }
-        return res;
-      });
-    },
-
-    async create({ data }: any) {
-      const newReq: MockAdoptionRequest = {
-        id: crypto.randomUUID(),
-        animalId: data.animalId,
-        applicantId: data.applicantId,
-        type: data.type || Modality.ADOPCION_DEFINITIVA,
-        status: data.status || RequestStatus.PENDIENTE,
-        message: data.message,
-        phone: data.phone,
-        address: data.address || null,
-        hasOtherPets: Boolean(data.hasOtherPets),
-        hasYard: Boolean(data.hasYard),
-        housingType: data.housingType || null,
-        landlordAllowsPets: data.landlordAllowsPets ?? null,
-        rejectionReason: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        deletedAt: null,
-      };
-      db.adoptionRequests.push(newReq);
-      return { ...newReq };
-    },
-
-    async update({ where, data }: any) {
-      const idx = db.adoptionRequests.findIndex((r) => r.id === where.id);
-      if (idx === -1) throw new Error("AdoptionRequest not found for update");
-      const updated: MockAdoptionRequest = {
-        ...db.adoptionRequests[idx],
-        ...data,
-        updatedAt: new Date(),
-      };
-      db.adoptionRequests[idx] = updated;
-      return { ...updated };
-    },
-
-    async updateMany({ where, data }: any) {
-      let count = 0;
-      for (let i = 0; i < db.adoptionRequests.length; i++) {
-        const r = db.adoptionRequests[i];
-        if (where?.animalId && r.animalId !== where.animalId) continue;
-        if (where?.id?.not && r.id === where.id.not) continue;
-        if (where?.status?.in && !where.status.in.includes(r.status)) continue;
-        db.adoptionRequests[i] = { ...r, ...data, updatedAt: new Date() };
+      for (let i = 0; i < list.length; i++) {
+        if (!matchWhere(collection, list[i], args.where)) continue;
+        const updated = applyData(list[i], args.data);
+        if ("updatedAt" in updated) updated.updatedAt = new Date();
+        assertUnique(collection, updated, list[i]);
+        list[i] = updated;
         count++;
       }
       return { count };
     },
-  },
 
-  followUp: {
-    async findUnique({ where, include }: any) {
-      const found = db.followUps.find((f) => {
-        if (where?.animalId && f.animalId === where.animalId) return true;
-        if (where?.id && f.id === where.id) return true;
-        return false;
-      });
-      if (!found) return null;
-      return attachFollowUpRelations(found, include);
-    },
-
-    async findMany({ where, include, orderBy }: any = {}) {
-      let list = db.followUps.filter((f) => {
-        if (where?.adopterId && f.adopterId !== where.adopterId) return false;
-        if (where?.guardianId && f.guardianId !== where.guardianId) return false;
-        if (where?.deletedAt === null && f.deletedAt !== null) return false;
-        return true;
-      });
-      if (orderBy?.createdAt === "desc") {
-        list = list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    async upsert(args: any) {
+      const list = rows();
+      const idx = list.findIndex((r) => matchWhere(collection, r, args.where));
+      if (idx === -1) {
+        const record = buildRecord(collection, args.create);
+        assertUnique(collection, record);
+        list.push(record);
+        return project(collection, record, args);
       }
-      return list.map((f) => attachFollowUpRelations(f, include));
+      const updated = applyData(list[idx], args.update);
+      if ("updatedAt" in updated) updated.updatedAt = new Date();
+      list[idx] = updated;
+      return project(collection, updated, args);
     },
 
-    async create({ data }: any) {
-      const newFollowUp: MockFollowUp = {
-        id: crypto.randomUUID(),
-        animalId: data.animalId,
-        adopterId: data.adopterId,
-        guardianId: data.guardianId,
-        startDate: data.startDate || new Date(),
-        endDate: data.endDate,
-        durationMonths: data.durationMonths || 6,
-        status: data.status || FollowUpStatus.ACTIVO,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        deletedAt: null,
-      };
-      db.followUps.push(newFollowUp);
-      return { ...newFollowUp };
+    async delete(args: any) {
+      const list = rows();
+      const idx = list.findIndex((r) => matchWhere(collection, r, args.where));
+      if (idx === -1) throw prismaError("P2025", "Record to delete does not exist.");
+      const [removed] = list.splice(idx, 1);
+      return project(collection, removed, args);
     },
 
-    async count({ where }: any = {}) {
-      return db.followUps.filter((f) => {
-        if (where?.deletedAt === null && f.deletedAt !== null) return false;
-        if (where?.status && !matchesFilter(f.status, where.status)) return false;
-        return true;
-      }).length;
+    async deleteMany(args: any = {}) {
+      const before = rows().length;
+      (db as any)[collection] = rows().filter((r) => !matchWhere(collection, r, args.where));
+      return { count: before - (db[collection] as any[]).length };
     },
+  };
+}
 
-    async findFirst({ where, include }: any = {}) {
-      const found = db.followUps.find((f) => {
-        if (where?.deletedAt === null && f.deletedAt !== null) return false;
-        if (where?.id && f.id !== where.id) return false;
-        if (where?.adopterId && f.adopterId !== where.adopterId) return false;
-        if (where?.guardianId && f.guardianId !== where.guardianId) return false;
-        return true;
-      });
-      if (!found) return null;
-      return attachFollowUpRelations(found, include);
-    },
+function snapshot() {
+  const copy: any = {};
+  for (const key of Object.keys(db) as CollectionName[]) {
+    copy[key] = (db[key] as any[]).map((r) => ({ ...r }));
+  }
+  return copy;
+}
 
-    async update({ where, data }: any) {
-      const idx = db.followUps.findIndex((f) => f.id === where.id);
-      if (idx === -1) throw new Error("FollowUp not found for update");
-      const updated = { ...db.followUps[idx], ...data, updatedAt: new Date() };
-      db.followUps[idx] = updated;
-      return { ...updated };
-    },
-  },
+function restore(copy: any) {
+  for (const key of Object.keys(db) as CollectionName[]) {
+    (db as any)[key] = copy[key];
+  }
+}
 
-  followUpReport: {
-    async createMany({ data }: any) {
-      const items = Array.isArray(data) ? data : [data];
-      const created = items.map((item: any) => {
-        const report: MockFollowUpReport = {
-          id: crypto.randomUUID(),
-          followUpId: item.followUpId,
-          monthNumber: item.monthNumber,
-          dueDate: item.dueDate,
-          submittedAt: null,
-          imageUrl: null,
-          imagePublicId: null,
-          notes: null,
-          status: item.status || ReportStatus.PENDIENTE,
-          reminderSentAt: null,
-          alertSentAt: null,
-          reviewedByGuardian: false,
-          guardianFeedback: null,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
-        db.followUpReports.push(report);
-        return report;
-      });
-      return { count: created.length };
-    },
-
-    async findMany({ where, orderBy, include }: any = {}) {
-      let filtered = db.followUpReports.filter((r) => {
-        if (where?.followUpId && r.followUpId !== where.followUpId) return false;
-        if (where?.status && !matchesFilter(r.status, where.status)) return false;
-        if (where?.reminderSentAt === null && r.reminderSentAt !== null) return false;
-        if (where?.dueDate) {
-          if (where.dueDate.gte && r.dueDate < where.dueDate.gte) return false;
-          if (where.dueDate.lte && r.dueDate > where.dueDate.lte) return false;
-          if (where.dueDate.lt && r.dueDate >= where.dueDate.lt) return false;
-        }
-        if (where?.followUp) {
-          const fu = db.followUps.find((f) => f.id === r.followUpId);
-          if (!fu) return false;
-          if (where.followUp.deletedAt === null && fu.deletedAt !== null && fu.deletedAt !== undefined) {
-            return false;
-          }
-          if (where.followUp.status && !matchesFilter(fu.status, where.followUp.status)) {
-            return false;
-          }
-        }
-        return true;
-      });
-      if (orderBy?.monthNumber === "asc") {
-        filtered = filtered.sort((a, b) => a.monthNumber - b.monthNumber);
-      }
-      if (include?.followUp) {
-        return filtered.map((r) => {
-          const fu = db.followUps.find((f) => f.id === r.followUpId) || null;
-          const hydratedFu: any = fu ? { ...fu } : null;
-          if (hydratedFu && include.followUp.include) {
-            if (include.followUp.include.adopter) {
-              hydratedFu.adopter = db.users.find((u) => u.id === fu!.adopterId) || null;
-            }
-            if (include.followUp.include.guardian) {
-              hydratedFu.guardian = db.users.find((u) => u.id === fu!.guardianId) || null;
-            }
-            if (include.followUp.include.animal) {
-              hydratedFu.animal = db.animals.find((a) => a.id === fu!.animalId) || null;
-            }
-          }
-          return { ...r, followUp: hydratedFu };
-        });
-      }
-      return filtered;
-    },
-
-    async count({ where }: any = {}) {
-      return db.followUpReports.filter((r) => {
-        if (where?.status && !matchesFilter(r.status, where.status)) return false;
-        return true;
-      }).length;
-    },
-
-    async findUnique({ where, include }: any) {
-      const found = db.followUpReports.find((r) => {
-        if (where?.id && r.id === where.id) return true;
-        if (
-          where?.followUpId_monthNumber &&
-          r.followUpId === where.followUpId_monthNumber.followUpId &&
-          r.monthNumber === where.followUpId_monthNumber.monthNumber
-        )
-          return true;
-        return false;
-      });
-      if (!found) return null;
-      const res: any = { ...found };
-      if (include?.followUp) {
-        res.followUp = db.followUps.find((f) => f.id === found.followUpId) || null;
-      }
-      return res;
-    },
-
-    async update({ where, data }: any) {
-      const idx = db.followUpReports.findIndex((r) => r.id === where.id);
-      if (idx === -1) throw new Error("FollowUpReport not found for update");
-      const updated = { ...db.followUpReports[idx], ...data, updatedAt: new Date() };
-      db.followUpReports[idx] = updated;
-      return { ...updated };
-    },
-  },
-
-  report: {
-    async create({ data }: any) {
-      const newReport: MockReport = {
-        id: crypto.randomUUID(),
-        reporterId: data.reporterId,
-        targetType: data.targetType,
-        targetId: data.targetId,
-        reason: data.reason,
-        description: data.description,
-        status: data.status || ReportReviewStatus.PENDIENTE,
-        resolutionNotes: null,
-        resolvedByAdminId: null,
-        resolvedAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        deletedAt: null,
-      };
-      db.reports.push(newReport);
-      return { ...newReport };
-    },
-
-    async count({ where }: any = {}) {
-      return db.reports.filter((r) => {
-        if (where?.deletedAt === null && r.deletedAt !== null) return false;
-        if (where?.status && !matchesFilter(r.status, where.status)) return false;
-        if (where?.targetType && !matchesFilter(r.targetType, where.targetType)) return false;
-        return true;
-      }).length;
-    },
-
-    async findMany({ where, skip = 0, take = 50, orderBy, include }: any = {}) {
-      let list = db.reports.filter((r) => {
-        if (where?.deletedAt === null && r.deletedAt !== null) return false;
-        if (where?.status && !matchesFilter(r.status, where.status)) return false;
-        if (where?.targetType && !matchesFilter(r.targetType, where.targetType)) return false;
-        return true;
-      });
-      if (orderBy?.createdAt === "desc") {
-        list = list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      }
-      const pageSlice = list.slice(skip, skip + take);
-      return pageSlice.map((r) => {
-        const item: any = { ...r };
-        if (include?.reporter) {
-          const reporter = db.users.find((u) => u.id === r.reporterId);
-          item.reporter = reporter
-            ? {
-                id: reporter.id,
-                email: reporter.email,
-                name: reporter.name,
-                role: reporter.role,
-              }
-            : null;
-        }
-        return item;
-      });
-    },
-
-    async findUnique({ where }: any) {
-      const found = db.reports.find((r) => r.id === where.id);
-      return found ? { ...found } : null;
-    },
-
-    async update({ where, data }: any) {
-      const idx = db.reports.findIndex((r) => r.id === where.id);
-      if (idx === -1) throw new Error("Report not found for update");
-      const updated = { ...db.reports[idx], ...data, updatedAt: new Date() };
-      db.reports[idx] = updated;
-      return { ...updated };
-    },
-  },
+export const mockPrisma: any = {
+  user: createModel("users"),
+  institutionalProfile: createModel("institutionalProfiles"),
+  animal: createModel("animals"),
+  animalImage: createModel("animalImages"),
+  adoptionRequest: createModel("adoptionRequests"),
+  followUp: createModel("followUps"),
+  followUpReport: createModel("followUpReports"),
+  report: createModel("reports"),
+  rateLimitHit: createModel("rateLimitHits"),
 
   async $transaction(arg: any) {
     if (Array.isArray(arg)) {
       return Promise.all(arg);
     }
     if (typeof arg === "function") {
-      return arg(mockPrisma);
+      const backup = snapshot();
+      try {
+        return await arg(mockPrisma);
+      } catch (err) {
+        restore(backup); // ROLLBACK
+        throw err;
+      }
     }
     throw new Error("Invalid transaction argument");
   },
+
+  async $disconnect() {},
 };
 
 // Set globally so prisma.ts automatically uses this mock

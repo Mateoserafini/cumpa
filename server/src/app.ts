@@ -5,6 +5,7 @@ import passport from "passport";
 import { configurePassport } from "./config/passport.config";
 import { errorHandler } from "./middlewares/errorHandler.middleware";
 import { getAllowedOrigins } from "./utils/frontendUrl";
+import { HttpError } from "./middlewares/errorHandler.middleware";
 
 // Rutas de módulos
 import authRoutes from "./modules/auth/auth.routes";
@@ -17,7 +18,7 @@ import cronRoutes from "./modules/cron/cron.routes";
 
 const app = express();
 
-// Confiar en el proxy inverso (Render / Cloudflare) para headers X-Forwarded-Proto e IPs reales
+// Confiar en el proxy inverso de Vercel para X-Forwarded-Proto e IPs reales (rate limiting por IP)
 app.set("trust proxy", 1);
 
 // Middlewares globales de seguridad y parsing
@@ -29,21 +30,23 @@ app.use(
       if (!origin) return callback(null, true);
       const allowedOrigins = getAllowedOrigins();
       const cleanOrigin = origin.replace(/\/+$/, "");
+      // "*" junto con credentials reflejaría cualquier origen: solo se acepta fuera de producción
+      const wildcardAllowed = allowedOrigins.includes("*") && process.env.NODE_ENV !== "production";
       if (
         allowedOrigins.includes(cleanOrigin) ||
-        allowedOrigins.includes("*") ||
+        wildcardAllowed ||
         (process.env.NODE_ENV !== "production" &&
           /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(cleanOrigin))
       ) {
         return callback(null, true);
       }
-      return callback(new Error(`Origen ${origin} no permitido por política CORS.`));
+      return callback(new HttpError(403, "Origen no permitido por la política CORS."));
     },
     credentials: true,
   })
 );
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: "100kb" }));
+app.use(express.urlencoded({ extended: false, limit: "100kb" }));
 
 // Inicialización de Passport para OAuth
 configurePassport();

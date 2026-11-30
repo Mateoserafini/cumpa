@@ -12,49 +12,47 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
-    "db:seed": "prisma db seed"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "db:seed": "prisma db seed",
+    "typecheck": "tsc --noEmit",
+    "db:deploy": "prisma migrate deploy"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@prisma/client": "^6.12.0",
-    "@types/bcryptjs": "^2.4.6",
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/multer": "^2.2.0",
-    "@types/node": "^22.20.5",
-    "@types/node-cron": "^3.0.11",
-    "@types/nodemailer": "^8.0.2",
-    "@types/passport": "^1.0.17",
-    "@types/passport-google-oauth20": "^2.0.17",
+    "@prisma/client": "6.19.3",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.11.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
-    "express": "^5.2.1",
+    "express": "^5.3.0",
     "express-validator": "^7.3.2",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
-    "multer": "^2.4.0",
+    "multer": "^2.5.0",
     "node-cron": "^4.6.0",
     "nodemailer": "^10.3.1",
     "passport": "^0.7.0",
-    "passport-google-oauth20": "^2.0.0",
-    "typescript": "^5.6.3"
+    "passport-google-oauth20": "^2.0.0"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^22.20.7",
+    "@types/node-cron": "^3.0.11",
+    "@types/nodemailer": "^8.0.2",
+    "@types/passport": "^1.0.17",
+    "@types/passport-google-oauth20": "^2.0.17",
     "@types/supertest": "^7.2.1",
     "nodemon": "^3.1.14",
-    "prisma": "^6.12.0",
+    "prisma": "6.19.3",
     "supertest": "^7.3.1",
-    "ts-node": "^10.9.2",
     "tsx": "^4.23.13",
+    "typescript": "^5.9.3",
     "vitest": "^5.0.4"
   },
   "allowScripts": {
@@ -62,5 +60,8 @@
     "prisma": true,
     "@prisma/client": true,
     "@prisma/engines": true
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

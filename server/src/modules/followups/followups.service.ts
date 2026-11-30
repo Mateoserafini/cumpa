@@ -1,7 +1,23 @@
 import prisma from "../../config/prisma";
 import { HttpError } from "../../middlewares/errorHandler.middleware";
-import { uploadToCloudinary } from "../../config/cloudinary.config";
+import { uploadToCloudinary, deleteFromCloudinary } from "../../config/cloudinary.config";
 import { Role, ReportStatus, FollowUpStatus } from "@prisma/client";
+import { formatDateAR } from "../../utils/dates";
+
+/** Días antes del vencimiento a partir de los cuales se habilita la entrega de un reporte mensual. */
+export const REPORT_SUBMISSION_WINDOW_DAYS = 7;
+
+/** Estados de un reporte que todavía admiten una entrega (incluye las entregas tardías). */
+const SUBMITTABLE_REPORT_STATUSES: ReportStatus[] = [
+  ReportStatus.PENDIENTE,
+  ReportStatus.ATRASADO,
+  ReportStatus.INCUMPLIDO,
+];
+
+/** Primer instante en que se puede entregar el reporte con este vencimiento. */
+export function getReportOpensAt(dueDate: Date): Date {
+  return new Date(dueDate.getTime() - REPORT_SUBMISSION_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+}
 
 export class FollowUpsService {
   /**
@@ -178,6 +194,10 @@ export class FollowUpsService {
       throw new HttpError(403, "Solo el adoptante responsable puede entregar los reportes mensuales.");
     }
 
+    if (followUp.status === FollowUpStatus.COMPLETADO) {
+      throw new HttpError(409, "El seguimiento ya fue cerrado y no admite nuevos reportes.");
+    }
+
     const report = await prisma.followUpReport.findUnique({
       where: {
         followUpId_monthNumber: {
@@ -195,6 +215,14 @@ export class FollowUpsService {
       throw new HttpError(409, `El reporte del mes ${monthNumber} ya fue entregado.`);
     }
 
+    const opensAt = getReportOpensAt(report.dueDate);
+    if (Date.now() < opensAt.getTime()) {
+      throw new HttpError(
+        400,
+        `El reporte del mes ${monthNumber} se habilita a partir del ${formatDateAR(opensAt)} (${REPORT_SUBMISSION_WINDOW_DAYS} días antes de su vencimiento).`
+      );
+    }
+
     if (!file) {
       throw new HttpError(400, "Debe adjuntar la fotografía del reporte mensual.");
     }
@@ -203,8 +231,9 @@ export class FollowUpsService {
     const imageUrl = uploadRes.url;
     const imagePublicId = uploadRes.publicId;
 
-    const updatedReport = await prisma.followUpReport.update({
-      where: { id: report.id },
+    // UPDATE condicionado: si dos envíos llegan a la vez, solo uno marca el reporte como cumplido
+    const claimed = await prisma.followUpReport.updateMany({
+      where: { id: report.id, status: { in: SUBMITTABLE_REPORT_STATUSES } },
       data: {
         imageUrl,
         imagePublicId,
@@ -213,6 +242,13 @@ export class FollowUpsService {
         status: ReportStatus.CUMPLIDO,
       },
     });
+
+    if (claimed.count !== 1) {
+      await deleteFromCloudinary(imagePublicId);
+      throw new HttpError(409, `El reporte del mes ${monthNumber} ya fue entregado.`);
+    }
+
+    const updatedReport = (await prisma.followUpReport.findUnique({ where: { id: report.id } }))!;
 
     // Evaluar si todos los 6 reportes fueron cumplidos para cerrar el seguimiento
     const allReports = await prisma.followUpReport.findMany({
@@ -274,11 +310,13 @@ export class FollowUpsService {
       throw new HttpError(409, "El adoptante todavía no entregó este reporte mensual.");
     }
 
+    const trimmedFeedback = typeof guardianFeedback === "string" ? guardianFeedback.trim() : "";
     const updated = await prisma.followUpReport.update({
       where: { id: reportId },
       data: {
         reviewedByGuardian,
-        guardianFeedback: guardianFeedback ?? report.guardianFeedback,
+        // Un feedback vacío no borra el comentario anterior
+        guardianFeedback: trimmedFeedback.length > 0 ? trimmedFeedback : report.guardianFeedback,
       },
     });
 

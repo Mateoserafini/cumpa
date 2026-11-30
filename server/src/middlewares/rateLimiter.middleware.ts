@@ -1,131 +1,278 @@
 import { Request, Response, NextFunction } from "express";
+import prisma from "../config/prisma";
 import { HttpError } from "./errorHandler.middleware";
 
-interface AttemptRecord {
-  count: number;
-  firstAttemptAt: number;
-  blockedUntil: number | null;
+/**
+ * Rate limiting persistente en Postgres (tabla `rate_limit_hits`).
+ *
+ * A diferencia de un Map en memoria, los contadores se comparten entre todas las
+ * instancias serverless de Vercel y sobreviven a los cold starts.
+ * Si la base no responde, se registra el error y se deja pasar la petición (fail-open)
+ * para no bloquear el login por un problema de infraestructura.
+ */
+
+export interface RateLimitRule {
+  /** Cantidad máxima de eventos permitidos dentro de la ventana. */
+  limit: number;
+  /** Duración de la ventana (y del bloqueo) en milisegundos. */
+  windowMs: number;
 }
 
-/**
- * Gestor de límite de intentos fallidos de inicio de sesión.
- * Permite hasta 3 intentos fallidos antes de activar el bloqueo temporal de 15 minutos (HTTP 429).
- */
-export class LoginRateLimiter {
-  private attempts = new Map<string, AttemptRecord>();
-  public readonly maxAttempts: number = 3;
-  public readonly windowMs: number = 15 * 60 * 1000; // 15 minutos
-  public readonly blockDurationMs: number = 15 * 60 * 1000; // 15 minutos
+interface RateLimitRecord {
+  key: string;
+  count: number;
+  windowStart: Date;
+  blockedUntil: Date | null;
+}
 
-  private getKey(ip: string, email?: string): string {
-    const cleanEmail = email ? email.toLowerCase().trim() : "unknown";
-    return `${ip}:${cleanEmail}`;
+export class RateLimitStore {
+  private async read(key: string): Promise<RateLimitRecord | null> {
+    return prisma.rateLimitHit.findUnique({ where: { key } });
   }
 
-  /**
-   * Verifica si la combinación IP/email se encuentra actualmente bloqueada.
-   */
-  public isBlocked(ip: string, email?: string): boolean {
-    const key = this.getKey(ip, email);
-    const record = this.attempts.get(key);
+  private isExpired(record: RateLimitRecord, rule: RateLimitRule, now: number): boolean {
+    const windowOver = now - record.windowStart.getTime() > rule.windowMs;
+    const blockOver = !record.blockedUntil || record.blockedUntil.getTime() <= now;
+    return windowOver && blockOver;
+  }
+
+  /** Indica si la clave está bloqueada (alcanzó el límite dentro de la ventana). */
+  async isBlocked(key: string, rule: RateLimitRule, now: number = Date.now()): Promise<boolean> {
+    const record = await this.read(key);
     if (!record) return false;
-
-    const now = Date.now();
-    if (record.blockedUntil) {
-      if (now < record.blockedUntil) {
-        return true;
-      }
-      // Bloqueo expirado
-      this.attempts.delete(key);
-      return false;
-    }
-
-    if (now - record.firstAttemptAt > this.windowMs) {
-      this.attempts.delete(key);
-      return false;
-    }
-
-    return record.count >= this.maxAttempts;
+    if (record.blockedUntil && record.blockedUntil.getTime() > now) return true;
+    if (this.isExpired(record, rule, now)) return false;
+    return record.count >= rule.limit;
   }
 
-  /**
-   * Registra un intento fallido de autenticación.
-   */
-  public recordFailure(ip: string, email?: string): void {
-    const key = this.getKey(ip, email);
-    const now = Date.now();
-    const record = this.attempts.get(key);
+  /** Registra un evento y devuelve el contador resultante dentro de la ventana vigente. */
+  async hit(key: string, rule: RateLimitRule, now: number = Date.now()): Promise<number> {
+    const record = await this.read(key);
+    const nowDate = new Date(now);
 
-    if (!record || now - record.firstAttemptAt > this.windowMs) {
-      this.attempts.set(key, {
-        count: 1,
-        firstAttemptAt: now,
-        blockedUntil: null,
+    let updated: RateLimitRecord;
+    if (record && this.isExpired(record, rule, now)) {
+      updated = await prisma.rateLimitHit.update({
+        where: { key },
+        data: { count: 1, windowStart: nowDate, blockedUntil: null },
       });
-      return;
+    } else {
+      // Incremento atómico en la base (evita perder golpes con requests concurrentes)
+      updated = await prisma.rateLimitHit.upsert({
+        where: { key },
+        create: { key, count: 1, windowStart: nowDate },
+        update: { count: { increment: 1 } },
+      });
     }
 
-    record.count += 1;
-    if (record.count >= this.maxAttempts) {
-      record.blockedUntil = now + this.blockDurationMs;
+    if (updated.count >= rule.limit && !updated.blockedUntil) {
+      await prisma.rateLimitHit.update({
+        where: { key },
+        data: { blockedUntil: new Date(now + rule.windowMs) },
+      });
     }
+
+    return updated.count;
   }
 
-  /**
-   * Retorna la cantidad actual de intentos fallidos registrados dentro de la ventana.
-   */
-  public getAttempts(ip: string, email?: string): number {
-    const key = this.getKey(ip, email);
-    const record = this.attempts.get(key);
-    if (!record) return 0;
-
-    const now = Date.now();
-    if (now - record.firstAttemptAt > this.windowMs) {
-      this.attempts.delete(key);
-      return 0;
-    }
-
+  /** Cantidad de eventos registrados en la ventana vigente. */
+  async getCount(key: string, rule: RateLimitRule, now: number = Date.now()): Promise<number> {
+    const record = await this.read(key);
+    if (!record || this.isExpired(record, rule, now)) return 0;
     return record.count;
   }
 
-  /**
-   * Limpia el registro de intentos (al loguearse con éxito, al cambiar la contraseña o en tests).
-   */
-  public reset(ip?: string, email?: string): void {
-    if (!ip && !email) {
-      this.attempts.clear();
-      return;
-    }
-    if (ip && email) {
-      this.attempts.delete(this.getKey(ip, email));
-      return;
-    }
-    if (email) {
-      const cleanEmail = email.toLowerCase().trim();
-      for (const [key] of this.attempts) {
-        if (key.endsWith(`:${cleanEmail}`)) {
-          this.attempts.delete(key);
-        }
-      }
-    }
+  async reset(key: string): Promise<void> {
+    await prisma.rateLimitHit.deleteMany({ where: { key } });
+  }
+
+  async resetBySuffix(suffix: string): Promise<void> {
+    await prisma.rateLimitHit.deleteMany({ where: { key: { endsWith: suffix } } });
+  }
+
+  async resetAll(): Promise<void> {
+    await prisma.rateLimitHit.deleteMany({});
+  }
+
+  /** Elimina registros vencidos (usado por el cron nocturno). */
+  async purgeExpired(olderThanMs: number = 24 * 60 * 60 * 1000, now: number = Date.now()): Promise<number> {
+    const cutoff = new Date(now - olderThanMs);
+    const result = await prisma.rateLimitHit.deleteMany({
+      where: {
+        windowStart: { lt: cutoff },
+        OR: [{ blockedUntil: null }, { blockedUntil: { lt: new Date(now) } }],
+      },
+    });
+    return result.count;
   }
 }
 
-export const loginRateLimiter = new LoginRateLimiter();
+export const rateLimitStore = new RateLimitStore();
 
-/**
- * Middleware que evalúa si la petición entrante superó los 3 intentos fallidos permitidos.
- */
-export function loginRateLimiterMiddleware(req: Request, _res: Response, next: NextFunction): void {
-  const ip = req.ip || req.socket.remoteAddress || "127.0.0.1";
-  const email = typeof req.body?.email === "string" ? req.body.email : undefined;
+function getClientIp(req: Request): string {
+  return req.ip || req.socket?.remoteAddress || "127.0.0.1";
+}
 
-  if (loginRateLimiter.isBlocked(ip, email)) {
-    throw new HttpError(
-      429,
-      "Ha superado el límite de 3 intentos fallidos de inicio de sesión. Por motivos de seguridad, espere 15 minutos o solicite ayuda restableciendo su clave mediante 'Olvidé mi contraseña'."
-    );
+function normalizeEmail(email: unknown): string {
+  return typeof email === "string" ? email.toLowerCase().trim() : "unknown";
+}
+
+// ====================================================================
+// Login: bloqueo tras intentos FALLIDOS
+// ====================================================================
+
+/** 3 intentos fallidos por IP + email → bloqueo de 15 minutos. */
+export const LOGIN_FAILURE_RULE: RateLimitRule = { limit: 3, windowMs: 15 * 60 * 1000 };
+/** 20 intentos fallidos por IP (cualquier email) → bloqueo de 15 minutos (anti fuerza bruta distribuida). */
+export const LOGIN_IP_FAILURE_RULE: RateLimitRule = { limit: 20, windowMs: 15 * 60 * 1000 };
+
+export const LOGIN_BLOCKED_MESSAGE =
+  "Ha superado el límite de 3 intentos fallidos de inicio de sesión. Por motivos de seguridad, espere 15 minutos o solicite ayuda restableciendo su clave mediante 'Olvidé mi contraseña'.";
+
+export const loginRateLimiter = {
+  maxAttempts: LOGIN_FAILURE_RULE.limit,
+  windowMs: LOGIN_FAILURE_RULE.windowMs,
+
+  pairKey(ip: string, email?: string): string {
+    return `login:${ip}:${normalizeEmail(email)}`;
+  },
+
+  ipKey(ip: string): string {
+    return `login-ip:${ip}`;
+  },
+
+  /** Fail-open: si la base no responde, no se bloquea el login. */
+  async isBlocked(ip: string, email?: string): Promise<boolean> {
+    try {
+      const [pairBlocked, ipBlocked] = await Promise.all([
+        rateLimitStore.isBlocked(this.pairKey(ip, email), LOGIN_FAILURE_RULE),
+        rateLimitStore.isBlocked(this.ipKey(ip), LOGIN_IP_FAILURE_RULE),
+      ]);
+      return pairBlocked || ipBlocked;
+    } catch (err) {
+      console.error("⚠️ [RateLimit] No se pudo consultar el bloqueo de login (fail-open):", err);
+      return false;
+    }
+  },
+
+  async recordFailure(ip: string, email?: string): Promise<void> {
+    try {
+      await rateLimitStore.hit(this.pairKey(ip, email), LOGIN_FAILURE_RULE);
+      await rateLimitStore.hit(this.ipKey(ip), LOGIN_IP_FAILURE_RULE);
+    } catch (err) {
+      console.error("⚠️ [RateLimit] No se pudo registrar el intento fallido:", err);
+    }
+  },
+
+  async getAttempts(ip: string, email?: string): Promise<number> {
+    return rateLimitStore.getCount(this.pairKey(ip, email), LOGIN_FAILURE_RULE);
+  },
+
+  /** Limpia contadores: por par IP+email, por email (todas las IPs) o todos. */
+  async reset(ip?: string, email?: string): Promise<void> {
+    try {
+      if (!ip && !email) {
+        await rateLimitStore.resetAll();
+        return;
+      }
+      if (ip && email) {
+        await rateLimitStore.reset(this.pairKey(ip, email));
+        return;
+      }
+      if (email) {
+        await rateLimitStore.resetBySuffix(`:${normalizeEmail(email)}`);
+        return;
+      }
+      await rateLimitStore.reset(this.ipKey(ip!));
+    } catch (err) {
+      console.error("⚠️ [RateLimit] No se pudo limpiar el contador de login:", err);
+    }
+  },
+};
+
+/** Middleware que rechaza con 429 si la IP/email ya superó los intentos fallidos permitidos. */
+export async function loginRateLimiterMiddleware(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (await loginRateLimiter.isBlocked(getClientIp(req), req.body?.email)) {
+      return next(new HttpError(429, LOGIN_BLOCKED_MESSAGE));
+    }
+  } catch (err) {
+    console.error("⚠️ [RateLimit] No se pudo consultar el límite de login (fail-open):", err);
   }
-
   next();
 }
+
+// ====================================================================
+// Límite general por cantidad de PETICIONES (registro, emails, postulaciones)
+// ====================================================================
+
+export interface RequestRateLimitOptions extends RateLimitRule {
+  /** Prefijo que identifica el endpoint, por ejemplo "register". */
+  bucket: string;
+  /** Construye el identificador a limitar. Devolver null omite ese chequeo. */
+  keys: (req: Request) => Array<string | null>;
+  message?: string;
+}
+
+const DEFAULT_TOO_MANY_MESSAGE =
+  "Realizó demasiadas solicitudes en poco tiempo. Por favor, espere unos minutos e intente nuevamente.";
+
+export function requestRateLimit(options: RequestRateLimitOptions) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const identifiers = options.keys(req).filter((k): k is string => Boolean(k));
+      for (const identifier of identifiers) {
+        const key = `${options.bucket}:${identifier}`;
+        const count = await rateLimitStore.hit(key, options);
+        if (count > options.limit) {
+          res.setHeader("Retry-After", Math.ceil(options.windowMs / 1000).toString());
+          return next(new HttpError(429, options.message || DEFAULT_TOO_MANY_MESSAGE));
+        }
+      }
+    } catch (err) {
+      console.error(`⚠️ [RateLimit] Error en límite "${options.bucket}" (fail-open):`, err);
+    }
+    next();
+  };
+}
+
+const HOUR = 60 * 60 * 1000;
+
+/** Registro: 5 cuentas por hora por IP. */
+export const registerRateLimit = requestRateLimit({
+  bucket: "register",
+  limit: 5,
+  windowMs: HOUR,
+  keys: (req) => [`ip:${getClientIp(req)}`],
+});
+
+/** Emails de recuperación/verificación: 5 por hora por IP y 3 por hora por email. */
+export function emailActionRateLimit(bucket: string) {
+  return requestRateLimit({
+    bucket,
+    limit: 5,
+    windowMs: HOUR,
+    keys: (req) => [`ip:${getClientIp(req)}`],
+  });
+}
+
+export function emailTargetRateLimit(bucket: string) {
+  return requestRateLimit({
+    bucket,
+    limit: 3,
+    windowMs: HOUR,
+    keys: (req) => [typeof req.body?.email === "string" ? `email:${normalizeEmail(req.body.email)}` : null],
+  });
+}
+
+/** Postulaciones: 10 por hora por usuario autenticado. */
+export const applicationRateLimit = requestRateLimit({
+  bucket: "apply",
+  limit: 10,
+  windowMs: HOUR,
+  keys: (req) => [req.user ? `user:${req.user.id}` : `ip:${getClientIp(req)}`],
+});
