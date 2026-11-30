@@ -7,15 +7,20 @@ dotenv.config({ path: path.resolve(__dirname, "../.env") });
 import emailService from "../src/modules/notifications/email.service";
 
 async function run() {
-  const targetEmail = process.env.SMTP_USER || "matuserafini@gmail.com";
+  // Destinatario: argumento de línea de comandos o TEST_EMAIL_TO (nunca un email fijo en el código)
+  const targetEmail = process.argv[2] || process.env.TEST_EMAIL_TO;
+  if (!targetEmail) {
+    console.error("Uso: npm run email:test -- destinatario@ejemplo.com  (o definí TEST_EMAIL_TO)");
+    process.exit(1);
+  }
   console.log(`\n🐾 [Test Email] Iniciando prueba de despacho a: ${targetEmail}`);
-  console.log(`Configuración: HOST=${process.env.SMTP_HOST || "smtp.gmail.com"}, PORT=${process.env.SMTP_PORT || 465}, USER=${process.env.SMTP_USER}\n`);
+  console.log(`Configuración: HOST=${process.env.SMTP_HOST || "smtp.gmail.com"}, PORT=${process.env.SMTP_PORT || 465}\n`);
 
   try {
     const result = await emailService.sendVerificationEmail(
       targetEmail,
-      "Mateo",
-      "token-de-prueba-123456"
+      "Prueba",
+      "0".repeat(64)
     );
 
     if (result.success) {

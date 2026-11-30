@@ -135,13 +135,13 @@ El MVP se centra exclusivamente en el núcleo de la plataforma: **conectar a qui
 - **Lenguaje:** TypeScript
 - **Framework:** React
 - **Justificación:** TypeScript aporta tipado estático que reduce errores en tiempo de desarrollo, especialmente útil al manejar entidades con muchas relaciones. React es el framework con el que el equipo cuenta con mayor experiencia, lo que reduce el costo de aprendizaje y permite avanzar más rápido hacia el core del producto.
-- **Plataforma de despliegue:** Netlify — despliegue continuo desde rama principal, CDN global, plan gratuito suficiente para el MVP.
+- **Plataforma de despliegue:** Vercel — despliegue continuo desde la rama `production`, CDN global y headers de seguridad definidos en `client/vercel.json`. *(La propuesta original contemplaba Netlify.)*
 
 ### Backend
 - **Lenguaje:** TypeScript
 - **Framework:** Express
 - **Justificación:** Permite unificar el lenguaje en todo el stack, facilitando el trabajo en equipo y la reutilización de tipos. Express es minimalista y flexible, adecuado para construir una API REST sin overhead innecesario para el alcance del MVP.
-- **Plataforma de despliegue:** Render — con endpoint `/health` y monitoreo mediante Uptime Robot para evitar cold starts.
+- **Plataforma de despliegue:** Vercel (funciones serverless, `server/api/index.ts`) con Vercel Cron Jobs para las tareas programadas. *(La propuesta original contemplaba Render + Uptime Robot.)*
 
 ### Base de datos
 - **Tipo:** Relacional (SQL)
@@ -171,8 +171,11 @@ cumpa/
 ├── .gitignore
 ├── README.md
 ├── Documentacion/
+│   ├── Digrama Entidad-Relacion.md
 │   ├── Diseno_Modular_Frontend.md
-│   ├── Segunda_Entrega_Diseno_DB_y_Modulos_Backend.txt
+│   ├── Endpoints_API.md
+│   ├── Segunda_Entrega_Diseno_DB_y_Modulos_Backend.md
+│   ├── Segunda_Entrega_Diseno_Modular_Frontend.md
 │   └── TFI_TUPaD_UTN_Grupo_195.pdf
 ├── client/
 │   ├── public/
@@ -204,10 +207,15 @@ cumpa/
 │   ├── postcss.config.js
 │   ├── tailwind.config.js
 │   ├── tsconfig.json
+│   ├── vercel.json        # SPA rewrites + headers de seguridad (CSP, etc.)
 │   └── vite.config.ts
 └── server/
+    ├── api/
+    │   └── index.ts       # Entrada serverless para Vercel
     ├── prisma/
-    │   └── schema.prisma
+    │   ├── migrations/    # Historial versionado del esquema (Prisma Migrate)
+    │   ├── schema.prisma
+    │   └── seed.ts
     ├── src/
     │   ├── config/
     │   ├── jobs/
@@ -221,7 +229,10 @@ cumpa/
     │   │   ├── notifications/
     │   │   └── users/
     │   ├── utils/
+    │   ├── __tests__/     # Tests (Vitest + Supertest, sin base real)
     │   └── index.ts
+    ├── scripts/
+    ├── vercel.json        # Funciones y Vercel Cron Jobs
     ├── .env.example
     ├── .gitignore
     ├── package-lock.json
@@ -253,10 +264,12 @@ cumpa/
    cp .env.example .env
    # Completar DATABASE_URL y demás credenciales necesarias
    ```
-4. Generar el cliente de Prisma:
+4. Generar el cliente de Prisma y aplicar las migraciones a tu base local:
    ```bash
    npm run db:generate
+   npm run db:deploy
    ```
+   (Opcional) Cargar datos de prueba: `npm run db:seed`. El seed está bloqueado en producción y contra bases remotas salvo `ALLOW_SEED=1`.
 5. Iniciar servidor en modo desarrollo:
    ```bash
    npm run dev
@@ -281,3 +294,26 @@ cumpa/
    npm run dev
    ```
    La aplicación web estará disponible en `http://localhost:5173`.
+   Para probarla desde el celular en la misma red: `npm run dev -- --host`.
+
+### Tests y verificación
+```bash
+cd server && npm test && npm run typecheck
+cd client && npm test && npx tsc -p tsconfig.app.json --noEmit
+```
+Los tests del backend usan un emulador en memoria de Prisma (`server/src/__tests__/mockDb.ts`), por lo que no necesitan base de datos.
+
+---
+
+## 7. Despliegue (Vercel + Neon)
+
+- **Frontend** (`client/`): proyecto de Vercel con la variable `VITE_API_URL` (por ejemplo `https://<backend>.vercel.app/api`). El build falla si falta.
+- **Backend** (`server/`): proyecto de Vercel con las variables de `server/.env.example` (`DATABASE_URL`, `JWT_SECRET` de 32+ caracteres, `FRONTEND_URL`, Google OAuth, Cloudinary, SMTP y `CRON_SECRET`).
+- **Base de datos:** el esquema se versiona con Prisma Migrate (`server/prisma/migrations`). Antes de desplegar código que cambie el esquema:
+  ```bash
+  cd server
+  # Solo la primera vez, en una base que ya existía antes de las migraciones:
+  npx prisma migrate resolve --applied 0_init
+  # Aplicar las migraciones pendientes:
+  npx prisma migrate deploy
+  ```
