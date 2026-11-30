@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/Button';
-import { ENV } from '@/config/env.config';
+import { buildGoogleAuthUrl } from '@/utils/oauth';
 import type { AccountRoleOption } from './AccountTypeSelector';
 
 interface GoogleAuthButtonProps {
@@ -15,9 +15,8 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
   label = 'Continuar con Google',
 }) => {
   const handleGoogleLogin = () => {
-    // Redirige al endpoint de OAuth de Google del backend respetando la configuración de entorno
-    const query = role ? `?role=${encodeURIComponent(role)}` : '';
-    window.location.href = `${ENV.API_URL}/auth/google${query}`;
+    // Redirige al endpoint de OAuth del backend con el rol elegido y un nonce anti-CSRF
+    window.location.href = buildGoogleAuthUrl(role);
   };
 
   return (

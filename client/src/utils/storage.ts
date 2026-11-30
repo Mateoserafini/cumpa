@@ -2,7 +2,8 @@
  * Administrador seguro de almacenamiento local para tokens y preferencias de sesión.
  */
 
-const TOKEN_KEY = 'cumpa_auth_token';
+export const AUTH_TOKEN_STORAGE_KEY = 'cumpa_auth_token';
+const TOKEN_KEY = AUTH_TOKEN_STORAGE_KEY;
 
 export const storage = {
   getToken(): string | null {

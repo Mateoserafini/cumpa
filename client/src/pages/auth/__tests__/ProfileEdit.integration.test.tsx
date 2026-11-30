@@ -123,7 +123,7 @@ describe('ProfilePage — Edición de perfil (Happy, Wrong & Edge Cases)', () =>
 
     expect(await screen.findByText(/El teléfono debe tener entre 6 y 25 caracteres/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/La URL de la foto debe comenzar con http:\/\/ o https:\/\//i)
+      screen.getByText(/La URL de la foto debe ser segura y comenzar con https:\/\//i)
     ).toBeInTheDocument();
     expect(usersService.updateProfile).not.toHaveBeenCalled();
   });

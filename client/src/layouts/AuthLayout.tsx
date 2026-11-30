@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { Suspense } from 'react';
+import { PageLoader } from '@/components/feedback/PageLoader';
 import { Link, Outlet } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 
@@ -25,7 +26,9 @@ export const AuthLayout: React.FC = () => {
 
       {/* Contenedor central donde se renderizan LoginForm, RegisterForm, etc. */}
       <main className="flex-1 flex items-center justify-center px-4 py-8">
-        <Outlet />
+        <Suspense fallback={<PageLoader />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       {/* Footer minimalista */}

@@ -101,9 +101,9 @@ export const PetCatalog: React.FC<PetCatalogProps> = ({
 
       {/* Grilla Responsiva */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-        {animals.map((animal) => (
-          <PetCard key={animal.id} animal={animal} />
-        ))}
+        {animals.map((animal, index) => (
+            <PetCard key={animal.id} animal={animal} priority={index < 4} />
+          ))}
       </div>
 
       {/* Barra de Paginación */}

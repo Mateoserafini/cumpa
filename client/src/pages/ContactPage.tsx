@@ -4,6 +4,21 @@ import { Mail, ShieldAlert, MessageSquare, CheckCircle2, KeyRound, Send } from '
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
+/** Casilla de soporte. La plataforma aún no tiene un endpoint de contacto: se usa el correo del usuario. */
+export const SUPPORT_EMAIL = 'soporte@cumpa.org';
+
+export function buildSupportMailto(params: { name: string; email: string; subject: string; message: string }): string {
+  const body = [
+    params.message.trim(),
+    '',
+    '—',
+    `Nombre: ${params.name.trim()}`,
+    `Email de respuesta: ${params.email.trim()}`,
+  ].join('\n');
+  const query = new URLSearchParams({ subject: `[Cumpa] ${params.subject}`, body }).toString().replace(/\+/g, '%20');
+  return `mailto:${SUPPORT_EMAIL}?${query}`;
+}
+
 export const ContactPage: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -11,6 +26,7 @@ export const ContactPage: React.FC = () => {
   const [message, setMessage] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [mailtoHref, setMailtoHref] = useState('');
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -34,7 +50,11 @@ export const ContactPage: React.FC = () => {
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
+    // Se abre la aplicación de correo del usuario con el mensaje ya redactado
+    const href = buildSupportMailto({ name, email, subject, message });
+    setMailtoHref(href);
     setSubmitted(true);
+    window.location.href = href;
   };
 
   return (
@@ -126,9 +146,17 @@ export const ContactPage: React.FC = () => {
                 <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
-                <h3 className="text-lg font-bold text-slate-900">¡Consulta registrada!</h3>
+                <h3 className="text-lg font-bold text-slate-900">¡Tu mensaje está listo para enviar!</h3>
                 <p className="text-sm text-slate-600 max-w-md mx-auto">
-                  Gracias, <strong>{name}</strong>. Recibimos tu mensaje y el equipo de Cumpa se pondrá en contacto a <strong>{email}</strong>.
+                  Gracias, <strong>{name}</strong>. Abrimos tu aplicación de correo con la consulta redactada para{' '}
+                  <strong>{SUPPORT_EMAIL}</strong>. Solo falta que presiones <em>Enviar</em> allí. Te responderemos a{' '}
+                  <strong>{email}</strong>.
+                </p>
+                <p className="text-xs text-slate-500">
+                  ¿No se abrió?{' '}
+                  <a href={mailtoHref} className="font-semibold text-brand-700 hover:underline">
+                    Abrir el correo manualmente
+                  </a>
                 </p>
                 <Button
                   variant="outline"

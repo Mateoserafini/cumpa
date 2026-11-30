@@ -1,29 +1,32 @@
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import React, { lazy, Suspense } from 'react';
+import { Routes, Route } from 'react-router-dom';
 import { MainLayout } from '@/layouts/MainLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { ProtectedRoute } from './ProtectedRoute';
 import { RoleGuard } from './RoleGuard';
 
-// Páginas
+// Páginas: la de inicio va en el bundle principal; el resto se descarga bajo demanda
 import { HomePage } from '@/pages/HomePage';
-import { CatalogPage } from '@/pages/exploration/CatalogPage';
-import { LoginPage } from '@/pages/auth/LoginPage';
-import { RegisterPage } from '@/pages/auth/RegisterPage';
-import { ProfilePage } from '@/pages/auth/ProfilePage';
-import { OAuthSuccessPage } from '@/pages/auth/OAuthSuccessPage';
-import { VerifyEmailPage } from '@/pages/auth/VerifyEmailPage';
-import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
-import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
-import { ContactPage } from '@/pages/ContactPage';
-import { CreatePetPage } from '@/pages/pets/CreatePetPage';
-import { EditPetPage } from '@/pages/pets/EditPetPage';
-import { PetDetailPage } from '@/pages/pets/PetDetailPage';
-import { MyPublicationsPage } from '@/pages/pets/MyPublicationsPage';
-import { ApplicationsInboxPage } from '@/pages/adoptions/ApplicationsInboxPage';
-import { TrackingPage } from '@/pages/tracking/TrackingPage';
-import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
-import { NotFoundPage } from '@/pages/NotFoundPage';
+import { PageLoader } from '@/components/feedback/PageLoader';
+import { loadCatalogPage } from '@/features/exploration/hooks/usePrefetchCatalog';
+
+const CatalogPage = lazy(loadCatalogPage);
+const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage'));
+const ProfilePage = lazy(() => import('@/pages/auth/ProfilePage'));
+const OAuthSuccessPage = lazy(() => import('@/pages/auth/OAuthSuccessPage'));
+const VerifyEmailPage = lazy(() => import('@/pages/auth/VerifyEmailPage'));
+const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage'));
+const ContactPage = lazy(() => import('@/pages/ContactPage'));
+const CreatePetPage = lazy(() => import('@/pages/pets/CreatePetPage'));
+const EditPetPage = lazy(() => import('@/pages/pets/EditPetPage'));
+const PetDetailPage = lazy(() => import('@/pages/pets/PetDetailPage'));
+const MyPublicationsPage = lazy(() => import('@/pages/pets/MyPublicationsPage'));
+const ApplicationsInboxPage = lazy(() => import('@/pages/adoptions/ApplicationsInboxPage'));
+const TrackingPage = lazy(() => import('@/pages/tracking/TrackingPage'));
+const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 /**
  * Enrutador principal de la aplicación Cumpa (React Router v6).
@@ -31,6 +34,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage';
  */
 export const AppRoutes: React.FC = () => {
   return (
+    <Suspense fallback={<PageLoader />}>
     <Routes>
       {/* 1. Rutas con AuthLayout (Autenticación / Registro / OAuth Callback / Verificación) */}
       <Route element={<AuthLayout />}>
@@ -75,9 +79,10 @@ export const AppRoutes: React.FC = () => {
 
         {/* Ruta comodín 404 */}
         <Route path="/404" element={<NotFoundPage />} />
-        <Route path="*" element={<Navigate to="/404" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 };
 

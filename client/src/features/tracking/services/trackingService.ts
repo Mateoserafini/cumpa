@@ -1,6 +1,7 @@
 import { apiClient } from '@/services/apiClient';
 import { ENDPOINTS } from '@/services/endpoints';
 import type { FollowUpItem } from '../types/tracking.types';
+import { compressImage, UPLOAD_TIMEOUT_MS } from '@/utils/imageCompression';
 
 /**
  * Servicio para consulta y supervisión de expedientes de seguimiento post-adopción.
@@ -10,9 +11,10 @@ export const trackingService = {
    * Obtiene los expedientes donde el usuario en sesión es tutor/publicador supervisor.
    * Endpoint: GET /api/followups/as-guardian
    */
-  async getAsGuardian(): Promise<FollowUpItem[]> {
+  async getAsGuardian(signal?: AbortSignal): Promise<FollowUpItem[]> {
     const response = await apiClient.get<FollowUpItem[]>(
-      ENDPOINTS.FOLLOW_UPS.AS_GUARDIAN
+      ENDPOINTS.FOLLOW_UPS.AS_GUARDIAN,
+      ...(signal ? [{ signal }] : [])
     );
     return response.data;
   },
@@ -21,9 +23,10 @@ export const trackingService = {
    * Obtiene los expedientes donde el usuario en sesión es el adoptante adjudicado.
    * Endpoint: GET /api/followups/as-adopter
    */
-  async getAsAdopter(): Promise<FollowUpItem[]> {
+  async getAsAdopter(signal?: AbortSignal): Promise<FollowUpItem[]> {
     const response = await apiClient.get<FollowUpItem[]>(
-      ENDPOINTS.FOLLOW_UPS.AS_ADOPTER
+      ENDPOINTS.FOLLOW_UPS.AS_ADOPTER,
+      ...(signal ? [{ signal }] : [])
     );
     return response.data;
   },
@@ -50,7 +53,7 @@ export const trackingService = {
     notes?: string
   ): Promise<{ message: string; reportId: string; monthNumber: number; status: string; submittedAt: string }> {
     const formData = new FormData();
-    formData.append('image', imageFile);
+    formData.append('image', await compressImage(imageFile));
     if (notes) formData.append('notes', notes);
 
     const response = await apiClient.post(
@@ -60,6 +63,7 @@ export const trackingService = {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
+        timeout: UPLOAD_TIMEOUT_MS,
       }
     );
     return response.data;

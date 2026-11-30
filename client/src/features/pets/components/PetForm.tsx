@@ -179,6 +179,10 @@ export const PetForm: React.FC<PetFormProps> = ({
     };
 
     try {
+      // Nunca crear una publicación nueva por error si falta el id en modo edición
+      if (isEditMode && !animalId) {
+        throw new Error('No se encontró la publicación a editar. Volvé a "Mis Publicaciones" e intentá nuevamente.');
+      }
       if (isEditMode && animalId) {
         const updatePayload: UpdateAnimalPayload = {
           name: formData.name.trim(),

@@ -4,13 +4,33 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/paw.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#16a34a" />
     <title>Cumpa 🐾 — Plataforma de Adopción y Tenencia Responsable</title>
     <meta name="description" content="Conectando familias con animales en adopción y garantizando un seguimiento responsable." />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Vista previa al compartir enlaces (WhatsApp, redes sociales) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Cumpa" />
+    <meta property="og:locale" content="es_AR" />
+    <meta property="og:title" content="Cumpa — Adopción y Tenencia Responsable" />
+    <meta property="og:description" content="Encontrá a tu compañero: animales en adopción y tránsito publicados por particulares y refugios verificados, con seguimiento post-adopción de 6 meses." />
+    <meta property="og:image" content="/paw.svg" />
+    <meta name="twitter:card" content="summary" />
+
+    <!-- Conexiones anticipadas: API y CDNs de imágenes (acelera la primera carga del catálogo) -->
+    <link rel="preconnect" href="%VITE_API_URL%" crossorigin />
+    <link rel="preconnect" href="https://res.cloudinary.com" />
+    <link rel="preconnect" href="https://images.unsplash.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   </head>
   <body class="bg-slate-50 text-slate-800 antialiased selection:bg-brand-500 selection:text-white min-h-screen">
+    <noscript>
+      <p style="padding: 2rem; text-align: center; font-family: system-ui, sans-serif">
+        Cumpa necesita JavaScript habilitado para funcionar.
+      </p>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
