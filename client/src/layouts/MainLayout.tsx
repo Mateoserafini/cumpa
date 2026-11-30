@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import { PageLoader } from '@/components/feedback/PageLoader';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
+import { HamburgerButton, MobileMenu } from './MobileMenu';
+import { usePrefetchCatalog } from '@/features/exploration/hooks/usePrefetchCatalog';
 import {
-  Menu,
-  X,
   User as UserIcon,
   LogOut,
   ShieldAlert,
@@ -15,7 +16,18 @@ import {
 export const MainLayout: React.FC = () => {
   const { user, isAuthenticated, logout, isAdmin, isInstitution } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
+  const canPublish = Boolean(isInstitution || user?.role === 'PARTICULAR');
+
+  // Cualquier navegación cierra el menú mobile
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  // Precarga en segundo plano del catálogo (datos + fotos) para que "Explorar" abra al instante
+  usePrefetchCatalog(location.pathname !== '/explorar');
 
   const handleLogout = () => {
     logout();
@@ -93,7 +105,7 @@ export const MainLayout: React.FC = () => {
             <div className="hidden md:flex items-center gap-3">
               {isAuthenticated ? (
                 <>
-                  {(isInstitution || user?.role === 'PARTICULAR') && (
+                  {canPublish && (
                     <Link to="/publicar">
                       <Button
                         size="sm"
@@ -147,118 +159,30 @@ export const MainLayout: React.FC = () => {
               )}
             </div>
 
-            {/* Botón Menú Móvil */}
+            {/* Botón Menú Móvil (hamburguesa) */}
             <div className="flex md:hidden items-center">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition"
-                aria-label="Abrir menú"
-              >
-                {mobileMenuOpen ? (
-                  <X className="w-6 h-6" />
-                ) : (
-                  <Menu className="w-6 h-6" />
-                )}
-              </button>
+              <HamburgerButton isOpen={mobileMenuOpen} onToggle={() => setMobileMenuOpen((open) => !open)} />
             </div>
           </div>
         </div>
 
         {/* Panel de Menú Móvil */}
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-2 pb-4 space-y-2 animate-fadeIn">
-            <NavLink
-              to="/"
-              className={navLinkClasses}
-              onClick={() => setMobileMenuOpen(false)}
-              end
-            >
-              Inicio
-            </NavLink>
-            <NavLink
-              to="/explorar"
-              className={navLinkClasses}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Explorar Mascotas
-            </NavLink>
-
-            {isAuthenticated ? (
-              <>
-                <NavLink
-                  to="/mis-publicaciones"
-                  className={navLinkClasses}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Mis Publicaciones
-                </NavLink>
-                <NavLink
-                  to="/solicitudes"
-                  className={navLinkClasses}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Solicitudes
-                </NavLink>
-                <NavLink
-                  to="/seguimientos"
-                  className={navLinkClasses}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Seguimientos
-                </NavLink>
-                <NavLink
-                  to="/perfil"
-                  className={navLinkClasses}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Mi Perfil ({user?.name})
-                </NavLink>
-                {isAdmin && (
-                  <NavLink
-                    to="/admin"
-                    className={navLinkClasses}
-                    onClick={() => setMobileMenuOpen(false)}
-                  >
-                    Panel Administrador
-                  </NavLink>
-                )}
-                <div className="pt-2 border-t border-slate-100">
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      handleLogout();
-                    }}
-                    leftIcon={<LogOut className="w-4 h-4" />}
-                  >
-                    Cerrar Sesión
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
-                <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
-                  <Button variant="outline" size="sm" className="w-full">
-                    Iniciar Sesión
-                  </Button>
-                </Link>
-                <Link to="/registro" onClick={() => setMobileMenuOpen(false)}>
-                  <Button variant="primary" size="sm" className="w-full">
-                    Registrarse
-                  </Button>
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
+        <MobileMenu
+          isOpen={mobileMenuOpen}
+          onClose={closeMobileMenu}
+          isAuthenticated={isAuthenticated}
+          isAdmin={isAdmin}
+          canPublish={canPublish}
+          user={user}
+          onLogout={handleLogout}
+        />
       </header>
 
       {/* Área de Contenido Principal */}
       <main className="flex-1">
-        <Outlet />
+        <Suspense fallback={<PageLoader />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       {/* Footer General */}

@@ -1,3 +1,4 @@
+import { UPLOAD_TIMEOUT_MS } from '@/utils/imageCompression';
 import { apiClient } from '@/services/apiClient';
 import { ENDPOINTS } from '@/services/endpoints';
 import type { User } from '../types/auth.types';
@@ -44,6 +45,7 @@ export const usersService = {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
+        timeout: UPLOAD_TIMEOUT_MS,
       }
     );
     return response.data;

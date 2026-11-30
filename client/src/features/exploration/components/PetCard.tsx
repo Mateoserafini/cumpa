@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, ShieldCheck, ArrowRight } from 'lucide-react';
 import type { AnimalSummary } from '../types/exploration.types';
+import { optimizeImageUrl, buildSrcSet, CARD_IMAGE_WIDTH, CARD_IMAGE_SIZES } from '@/utils/image';
 
 interface PetCardProps {
   animal: AnimalSummary;
+  /** Tarjetas visibles sin scroll: se cargan con prioridad alta (mejora el LCP). */
+  priority?: boolean;
 }
 
-export const PetCard: React.FC<PetCardProps> = ({ animal }) => {
+export const PetCard: React.FC<PetCardProps> = ({ animal, priority = false }) => {
   const [imageError, setImageError] = useState(false);
 
   // Especie a texto e icono amigable
@@ -48,11 +51,17 @@ export const PetCard: React.FC<PetCardProps> = ({ animal }) => {
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
         {animal.mainImage && !imageError ? (
           <img
-            src={animal.mainImage}
-            alt={animal.name}
+            src={optimizeImageUrl(animal.mainImage, CARD_IMAGE_WIDTH)}
+            srcSet={buildSrcSet(animal.mainImage)}
+            sizes={CARD_IMAGE_SIZES}
+            width={CARD_IMAGE_WIDTH}
+            height={Math.round((CARD_IMAGE_WIDTH * 3) / 4)}
+            alt={`Foto de ${animal.name}`}
             onError={() => setImageError(true)}
             className="w-full h-full object-cover object-[50%_25%] group-hover:scale-105 transition-transform duration-500"
-            loading="lazy"
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            {...{ fetchpriority: priority ? 'high' : 'auto' }}
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-tr from-brand-50 to-warm-100/50 text-slate-400">

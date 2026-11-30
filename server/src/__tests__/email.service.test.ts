@@ -58,6 +58,8 @@ describe("EmailService Unit Tests (Nodemailer / Gmail SMTP)", () => {
       host: "smtp.gmail.com",
       port: 465,
       secure: true,
+      pool: true,
+      maxConnections: 2,
       auth: {
         user: "cumpa.notificaciones@gmail.com",
         pass: "abcdefghijklmnop",
@@ -94,6 +96,8 @@ describe("EmailService Unit Tests (Nodemailer / Gmail SMTP)", () => {
       host: "smtp.gmail.com",
       port: 587,
       secure: false,
+      pool: true,
+      maxConnections: 2,
       auth: {
         user: "cumpa.notificaciones@gmail.com",
         pass: "abcdefghijklmnop",

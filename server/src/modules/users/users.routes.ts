@@ -7,7 +7,7 @@ import {
 import { validateRequest } from "../../middlewares/validateRequest.middleware";
 import { authenticateToken } from "../../middlewares/auth.middleware";
 import { requireRoles } from "../../middlewares/roles.middleware";
-import { upload } from "../../config/cloudinary.config";
+import { uploadDocument, verifyFileSignatures } from "../../config/cloudinary.config";
 import { Role } from "@prisma/client";
 
 const router = Router();
@@ -27,7 +27,8 @@ router.post(
   "/institutional-verification",
   authenticateToken,
   requireRoles(Role.INSTITUCION, Role.VETERINARIA),
-  upload.single("documentFile"),
+  uploadDocument.single("documentFile"),
+  verifyFileSignatures("document"),
   institutionalVerificationValidation,
   validateRequest,
   usersController.submitInstitutionalVerification

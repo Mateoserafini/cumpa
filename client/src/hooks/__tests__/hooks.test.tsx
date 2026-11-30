@@ -11,6 +11,8 @@ vi.mock('@/features/exploration/services/explorationService', () => ({
   explorationService: {
     getAnimals: vi.fn(),
     getAnimalById: vi.fn(),
+    // Sin datos precargados: el hook debe pedir el catálogo a la API
+    peekAnimals: vi.fn(() => null),
   },
 }));
 

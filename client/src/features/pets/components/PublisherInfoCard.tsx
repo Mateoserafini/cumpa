@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   User,
   ShieldCheck,
@@ -10,13 +10,15 @@ import {
   Lock,
 } from 'lucide-react';
 import type { DetailedAnimal } from './PetDetailHero';
-import { toSafeExternalUrl, toSafeInstagramUrl } from '@/utils/url';
+import { toSafeExternalUrl, toSafeInstagramUrl, toSafeImageUrl } from '@/utils/url';
 
 interface PublisherInfoCardProps {
   publisher: DetailedAnimal['publisher'];
 }
 
 export const PublisherInfoCard: React.FC<PublisherInfoCardProps> = ({ publisher }) => {
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const safeAvatarUrl = toSafeImageUrl(publisher.avatarUrl);
   const isInstitution =
     publisher.role === 'INSTITUCION' || publisher.role === 'VETERINARIA';
   const isVerified =
@@ -45,10 +47,13 @@ export const PublisherInfoCard: React.FC<PublisherInfoCardProps> = ({ publisher 
       {/* Datos del Publicador */}
       <div className="flex items-start gap-4">
         <div className="w-14 h-14 rounded-2xl bg-brand-50 text-brand-700 border border-brand-100 flex items-center justify-center text-xl font-bold uppercase shadow-inner shrink-0">
-          {publisher.avatarUrl ? (
+          {safeAvatarUrl && !avatarFailed ? (
             <img
-              src={publisher.avatarUrl}
+              src={safeAvatarUrl}
               alt={publisher.name}
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              onError={() => setAvatarFailed(true)}
               className="w-full h-full object-cover rounded-2xl"
             />
           ) : (

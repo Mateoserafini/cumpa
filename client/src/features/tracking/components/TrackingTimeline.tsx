@@ -281,6 +281,7 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
 
       {/* Modal de Carga de Reporte */}
       <SubmitReportModal
+        key={modalState.isOpen ? `open-${modalState.monthNumber}` : 'closed'}
         isOpen={modalState.isOpen}
         onClose={() => setModalState({ isOpen: false, monthNumber: 1 })}
         followUpId={followUp.id}

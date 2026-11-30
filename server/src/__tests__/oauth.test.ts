@@ -5,6 +5,7 @@ import passport from "passport";
 import { Role } from "@prisma/client";
 import app from "../app";
 import { parseOAuthRole, resolveGoogleOAuthUser } from "../config/passport.config";
+import { verifyOAuthState } from "../utils/oauthState";
 import authController from "../modules/auth/auth.controller";
 import { db } from "./mockDb";
 import { seedUser, TEST_JWT_SECRET } from "./helpers";
@@ -175,34 +176,32 @@ describe("Google OAuth — Unit & Integration Tests (state/roles & security)", (
   });
 
   describe("Rutas GET /api/auth/google y googleCallback (Integration)", () => {
-    it("[Happy/Security] GET /api/auth/google propaga role válido en state y degrada ADMIN a PARTICULAR", async () => {
+    it("[Happy/Security] GET /api/auth/google firma el state con el rol saneado (ADMIN degrada a PARTICULAR) y el nonce", async () => {
       process.env.GOOGLE_CLIENT_ID = "real-client-id.apps.googleusercontent.com";
       process.env.GOOGLE_CLIENT_SECRET = "real-client-secret";
+      const nonce = "nonce_de_prueba_1234567890";
 
       const capturedStates: string[] = [];
       vi.spyOn(passport, "authenticate").mockImplementation(((_strategy: any, options: any) => {
         capturedStates.push(options?.state);
         return (_req: any, res: any) => {
-          res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?state=${options?.state}`);
+          res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?state=${encodeURIComponent(options?.state)}`);
         };
       }) as any);
 
-      const resInst = await request(app).get("/api/auth/google?role=INSTITUCION");
+      const resInst = await request(app).get(`/api/auth/google?role=INSTITUCION&nonce=${nonce}`);
       expect(resInst.status).toBe(302);
-      expect(resInst.headers.location).toContain("state=INSTITUCION");
-
-      const resAdmin = await request(app).get("/api/auth/google?role=ADMIN");
+      const resAdmin = await request(app).get(`/api/auth/google?role=ADMIN&nonce=${nonce}`);
       expect(resAdmin.status).toBe(302);
-      expect(resAdmin.headers.location).toContain("state=PARTICULAR");
-
-      const resInvalid = await request(app).get("/api/auth/google?role=SUPERUSER");
+      const resInvalid = await request(app).get(`/api/auth/google?role=SUPERUSER&nonce=${nonce}`);
       expect(resInvalid.status).toBe(302);
-      expect(resInvalid.headers.location).toContain("state=PARTICULAR");
 
-      expect(capturedStates).toEqual(["INSTITUCION", "PARTICULAR", "PARTICULAR"]);
+      const roles = capturedStates.map((state) => verifyOAuthState(state)?.role);
+      expect(roles).toEqual(["INSTITUCION", "PARTICULAR", "PARTICULAR"]);
+      expect(capturedStates.every((state) => verifyOAuthState(state)?.nonce === nonce)).toBe(true);
     });
 
-    it("[Happy] googleCallback redirige a /oauth-success con un JWT válido en la URL principal", async () => {
+    it("[Happy] googleCallback redirige a /oauth-success con el JWT y el nonce en el fragmento (#), nunca en la query", async () => {
       process.env.FRONTEND_URL = "https://cumpa.vercel.app/, https://otra-url.org";
       const user = await seedUser({ email: "oauth@cumpa.org", role: Role.VETERINARIA });
 
@@ -213,11 +212,13 @@ describe("Google OAuth — Unit & Integration Tests (state/roles & security)", (
         },
       };
 
-      await authController.googleCallback({ user } as any, res, vi.fn());
+      await authController.googleCallback({ user, oauthNonce: "nonce_de_prueba_1234567890" } as any, res, vi.fn());
 
-      expect(redirectedTo).toMatch(/^https:\/\/cumpa\.vercel\.app\/oauth-success\?token=/);
-      const token = decodeURIComponent(redirectedTo.split("token=")[1]);
-      const decoded = jwt.verify(token, TEST_JWT_SECRET) as any;
+      expect(redirectedTo).toMatch(/^https:\/\/cumpa\.vercel\.app\/oauth-success#/);
+      expect(redirectedTo).not.toContain("?token=");
+      const fragment = new URLSearchParams(redirectedTo.split("#")[1]);
+      expect(fragment.get("nonce")).toBe("nonce_de_prueba_1234567890");
+      const decoded = jwt.verify(fragment.get("token")!, TEST_JWT_SECRET) as any;
       expect(decoded.id).toBe(user.id);
       expect(decoded.email).toBe(user.email);
       expect(decoded.role).toBe(Role.VETERINARIA);

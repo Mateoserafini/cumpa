@@ -45,44 +45,45 @@ export const AdminDashboardPage: React.FC = () => {
     setActiveTab(tabFromPath(location.pathname));
   }, [location.pathname]);
 
+  // Cada carga propaga su error para que el panel lo muestre (antes se ocultaba en la consola
+  // y un 403/500 dejaba el panel vacío como si no hubiera datos)
   const fetchStats = async () => {
-    try {
-      const data = await adminService.getStats();
-      setStats(data);
-    } catch (err: unknown) {
-      console.error('Error al cargar stats:', err);
-    }
+    const data = await adminService.getStats();
+    setStats(data);
   };
 
   const fetchInstitutions = async () => {
-    try {
-      const data = await adminService.getPendingInstitutions();
-      setInstitutions(data);
-    } catch (err: unknown) {
-      console.error('Error al cargar instituciones:', err);
-    }
+    const data = await adminService.getPendingInstitutions();
+    setInstitutions(data);
   };
 
   const fetchReports = async () => {
-    try {
-      const data = await adminService.getReports();
-      setReports(data.data);
-    } catch (err: unknown) {
-      console.error('Error al cargar reportes:', err);
-    }
+    const data = await adminService.getReports();
+    setReports(data.data);
+  };
+
+  const refreshSilently = (loader: () => Promise<void>, label: string) => {
+    void loader().catch((err: unknown) => {
+      setError(`No se pudo actualizar ${label}: ${(err as Error).message || 'error de conexión.'}`);
+    });
   };
 
   const loadData = async () => {
     setIsLoading(true);
     setError(null);
-    try {
-      await Promise.all([fetchStats(), fetchInstitutions(), fetchReports()]);
-    } catch (err: unknown) {
-      const apiError = err as Error;
-      setError(apiError.message || 'Error al conectar con la administración.');
-    } finally {
-      setIsLoading(false);
+    const results = await Promise.allSettled([fetchStats(), fetchInstitutions(), fetchReports()]);
+    const labels = ['las métricas', 'las instituciones pendientes', 'las denuncias'];
+    const failures = results
+      .map((result, index) =>
+        result.status === 'rejected'
+          ? `${labels[index]} (${(result.reason as Error)?.message || 'error de conexión'})`
+          : null
+      )
+      .filter((msg): msg is string => Boolean(msg));
+    if (failures.length > 0) {
+      setError(`No se pudieron cargar ${failures.join(', ')}.`);
     }
+    setIsLoading(false);
   };
 
   useEffect(() => {
@@ -109,8 +110,8 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       await adminService.verifyInstitution(id, status, notes.trim() || undefined);
       setActionSuccess(`Institución dictaminada exitosamente (${status}).`);
-      void fetchInstitutions();
-      void fetchStats();
+      refreshSilently(fetchInstitutions, 'las instituciones pendientes');
+      refreshSilently(fetchStats, 'las métricas');
     } catch (err: unknown) {
       const apiError = err as Error;
       setError(apiError.message || 'Error al procesar la verificación.');
@@ -124,10 +125,17 @@ export const AdminDashboardPage: React.FC = () => {
     status: 'RESUELTO' | 'DESESTIMADO',
     takeAction?: 'BAN_USER' | 'DELETE_ANIMAL' | 'NONE'
   ) => {
-    const promptResult = window.prompt(
-      'Notas de resolución de la denuncia (mínimo 10 caracteres):',
-      'Dictamen de moderación aplicado tras revisión.'
-    );
+    // Las sanciones son irreversibles: se pide confirmación explícita antes de continuar
+    if (takeAction === 'BAN_USER' || takeAction === 'DELETE_ANIMAL') {
+      const confirmed = window.confirm(
+        takeAction === 'BAN_USER'
+          ? 'Vas a DAR DE BAJA la cuenta denunciada: se ocultarán sus publicaciones y se cancelarán sus postulaciones. ¿Confirmás la sanción?'
+          : 'Vas a ELIMINAR la publicación denunciada y cancelar sus postulaciones. ¿Confirmás la acción?'
+      );
+      if (!confirmed) return;
+    }
+
+    const promptResult = window.prompt('Notas de resolución de la denuncia (mínimo 10 caracteres):');
     if (promptResult === null) {
       return;
     }
@@ -147,8 +155,8 @@ export const AdminDashboardPage: React.FC = () => {
         takeAction,
       });
       setActionSuccess(`Denuncia procesada (${status}).`);
-      void fetchReports();
-      void fetchStats();
+      refreshSilently(fetchReports, 'las denuncias');
+      refreshSilently(fetchStats, 'las métricas');
     } catch (err: unknown) {
       const apiError = err as Error;
       setError(apiError.message || 'Error al resolver la denuncia.');
@@ -228,7 +236,12 @@ export const AdminDashboardPage: React.FC = () => {
             Cargando datos del panel de administración...
           </p>
         </div>
-      ) : activeTab === 'STATS' && stats ? (
+      ) : activeTab === 'STATS' ? (
+        !stats ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
+            Las métricas no están disponibles en este momento.
+          </div>
+        ) : (
         /* VISTA DE MÉTRICAS */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
@@ -281,6 +294,7 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="text-3xl font-extrabold text-teal-600">{stats.complianceRatePercentage}%</div>
           </div>
         </div>
+        )
       ) : activeTab === 'INSTITUTIONS' ? (
         /* VISTA DE INSTITUCIONES */
         institutions.length === 0 ? (

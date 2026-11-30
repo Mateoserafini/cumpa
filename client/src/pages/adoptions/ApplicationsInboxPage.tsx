@@ -38,7 +38,8 @@ export const ApplicationsInboxPage: React.FC = () => {
       setSentApplications(sent);
 
       if (myPublications.length > 0) {
-        const perAnimalLists = await Promise.all(
+        // allSettled: si falla la consulta de una publicación, se muestran igual las demás
+        const settled = await Promise.allSettled(
           myPublications.map(async (animal) => {
             const apps = await adoptionService.getApplicationsByAnimal(animal.id);
             const mainImage =
@@ -55,6 +56,10 @@ export const ApplicationsInboxPage: React.FC = () => {
             }));
           })
         );
+        const perAnimalLists = settled.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+        if (perAnimalLists.length < settled.length) {
+          setError('Algunas postulaciones recibidas no se pudieron cargar. Actualice la página para reintentar.');
+        }
         const merged = perAnimalLists
           .flat()
           .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -80,10 +85,31 @@ export const ApplicationsInboxPage: React.FC = () => {
     id: string,
     status: 'APROBADA' | 'RECHAZADA'
   ) => {
+    let rejectionReason: string | undefined;
+    if (status === 'APROBADA') {
+      const confirmed = window.confirm(
+        'Al aprobar, el animal queda adjudicado a esta persona, se cancelan las demás postulaciones y comienza el seguimiento de 6 meses. ¿Confirmás la aprobación?'
+      );
+      if (!confirmed) return;
+    } else {
+      const reason = window.prompt('Motivo del rechazo (se enviará por email al postulante):');
+      if (reason === null) return;
+      if (reason.trim().length < 5) {
+        setError('Indicá un motivo de rechazo de al menos 5 caracteres.');
+        return;
+      }
+      rejectionReason = reason.trim();
+    }
+
     setProcessingId(id);
     setActionSuccess(null);
+    setError(null);
     try {
-      await adoptionService.updateStatus(id, status);
+      if (rejectionReason) {
+        await adoptionService.updateStatus(id, status, rejectionReason);
+      } else {
+        await adoptionService.updateStatus(id, status);
+      }
       setActionSuccess(
         status === 'APROBADA'
           ? '¡Postulación aprobada! El animal pasó a estado Adoptado y se inició el seguimiento de 6 meses.'

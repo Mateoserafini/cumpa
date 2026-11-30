@@ -12,4 +12,6 @@ export interface JwtUserPayload {
   id: string;
   email: string;
   role: Role;
+  /** Versión de sesión: si no coincide con User.tokenVersion, el token fue revocado. */
+  tv?: number;
 }

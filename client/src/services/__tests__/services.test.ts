@@ -108,6 +108,7 @@ describe('API Services unit tests', () => {
       await usersService.submitInstitutionalVerification(fd);
       expect(apiClient.post).toHaveBeenCalledWith('/users/institutional-verification', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 120000,
       });
 
       vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { status: 'PENDIENTE' } });
@@ -149,7 +150,8 @@ describe('API Services unit tests', () => {
       expect((sentData as FormData).get('isNeutered')).toBe('true');
       expect((sentData as FormData).get('approximateAgeMonths')).toBe('14');
       expect((sentData as FormData).getAll('images')).toHaveLength(1);
-      expect(config).toEqual({ headers: { 'Content-Type': 'multipart/form-data' } });
+      // Las subidas usan un timeout extendido (redes móviles lentas)
+      expect(config).toEqual({ headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 });
     });
 
     it('handles getMyPublications, updateAnimal, updateStatus, and deleteAnimal', async () => {
@@ -269,7 +271,7 @@ describe('API Services unit tests', () => {
       expect(url).toBe('/followups/f1/report/1');
       expect(body).toBeInstanceOf(FormData);
       expect((body as FormData).get('notes')).toBe('Muy feliz');
-      expect(opts).toEqual({ headers: { 'Content-Type': 'multipart/form-data' } });
+      expect(opts).toEqual({ headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 });
 
       vi.mocked(apiClient.patch).mockResolvedValueOnce({ data: { message: 'Revisado' } });
       await trackingService.reviewReport('rep1', true, 'Excelente estado');

@@ -261,6 +261,7 @@ export const ProfilePage: React.FC = () => {
       </div>
 
       <InstitutionalVerificationModal
+        key={isModalOpen ? 'open' : 'closed'}
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSuccess={() => {

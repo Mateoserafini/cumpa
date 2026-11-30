@@ -1,6 +1,6 @@
 import prisma from "../../config/prisma";
 import { HttpError } from "../../middlewares/errorHandler.middleware";
-import { uploadToCloudinary } from "../../config/cloudinary.config";
+import { uploadToCloudinary, resolveDocumentUrl } from "../../config/cloudinary.config";
 import { validateCuit } from "../../utils/cuitValidator";
 import { VerificationStatus, Role } from "@prisma/client";
 
@@ -69,7 +69,15 @@ export class UsersService {
       throw new HttpError(404, "Usuario no encontrado.");
     }
 
-    return user;
+    return {
+      ...user,
+      institutionalProfile: user.institutionalProfile
+        ? {
+            ...user.institutionalProfile,
+            documentUrl: resolveDocumentUrl(user.institutionalProfile.documentUrl),
+          }
+        : null,
+    };
   }
 
   /**
@@ -150,18 +158,7 @@ export class UsersService {
       throw new HttpError(409, "El CUIT ingresado ya se encuentra registrado por otra institución.");
     }
 
-    // Subir comprobante a Cloudinary si se adjuntó archivo
-    let documentUrl: string | undefined;
-    if (documentFile) {
-      const uploadRes = await uploadToCloudinary(
-        documentFile.buffer,
-        "cumpa/documentos_cuit",
-        documentFile.originalname
-      );
-      documentUrl = uploadRes.url;
-    }
-
-    // Verificación de estado previo de habilitación
+    // Verificación de estado previo de habilitación (antes de subir nada, para no dejar archivos huérfanos)
     const existingProfile = await prisma.institutionalProfile.findUnique({
       where: { userId },
     });
@@ -180,6 +177,18 @@ export class UsersService {
           "Ya cuenta con una solicitud de habilitación institucional en revisión por la administración."
         );
       }
+    }
+
+    // Subir comprobante como documento PRIVADO: solo se accede con URL firmada temporal
+    let documentUrl: string | undefined;
+    if (documentFile) {
+      const uploadRes = await uploadToCloudinary(
+        documentFile.buffer,
+        "cumpa/documentos_cuit",
+        undefined,
+        { private: true }
+      );
+      documentUrl = uploadRes.url;
     }
 
     let profile;
@@ -238,7 +247,7 @@ export class UsersService {
       throw new HttpError(404, "No se ha registrado ninguna postulación de personería institucional para esta cuenta.");
     }
 
-    return profile;
+    return { ...profile, documentUrl: resolveDocumentUrl(profile.documentUrl) };
   }
 }
 

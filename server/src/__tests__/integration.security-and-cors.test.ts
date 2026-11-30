@@ -71,7 +71,7 @@ describe("Integration Tests — Security, CORS, Routing & Email Links", () => {
         .get("/health")
         .set("Origin", "https://atacante-externo.vercel.app");
 
-      expect(res.status).toBe(500);
+      expect(res.status).toBe(403);
       expect(res.headers["access-control-allow-origin"]).toBeUndefined();
 
       consoleSpy.mockRestore();
@@ -91,7 +91,7 @@ describe("Integration Tests — Security, CORS, Routing & Email Links", () => {
       const resEvil = await request(app)
         .get("/health")
         .set("Origin", "http://localhost.evil.com");
-      expect(resEvil.status).toBe(500);
+      expect(resEvil.status).toBe(403);
       expect(resEvil.headers["access-control-allow-origin"]).toBeUndefined();
 
       consoleSpy.mockRestore();
@@ -116,6 +116,10 @@ describe("Integration Tests — Security, CORS, Routing & Email Links", () => {
       delete process.env.SMTP_USER;
       delete process.env.SMTP_PASS;
       process.env.FRONTEND_URL = "https://cumpa-prod.vercel.app/, https://otro-dominio.com";
+      // El HTML de los emails en modo mock solo se imprime en desarrollo local
+      const previousNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = "development";
+      emailService.reset();
 
       const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
       const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -134,6 +138,8 @@ describe("Integration Tests — Security, CORS, Routing & Email Links", () => {
 
       logSpy.mockRestore();
       warnSpy.mockRestore();
+      process.env.NODE_ENV = previousNodeEnv;
+      emailService.reset();
     });
   });
 });

@@ -1,5 +1,7 @@
 import nodemailer, { Transporter } from "nodemailer";
 import { getPrimaryFrontendUrl } from "../../utils/frontendUrl";
+import { formatDateAR } from "../../utils/dates";
+import { maskEmail } from "../../utils/logging";
 
 function escapeHtml(value: string): string {
   return value
@@ -44,15 +46,22 @@ export class EmailService {
         host,
         port,
         secure: port === 465, // true para 465 (SSL/TLS), false para otros puertos como 587 (STARTTLS)
+        // Reutiliza la conexión TLS entre envíos (los crons despachan varios emails seguidos)
+        pool: true,
+        maxConnections: 2,
         auth: {
           user,
           pass,
         },
       });
-      console.log(`📡 [EmailService] Transporter SMTP inicializado para: ${user} (Puerto: ${port})`);
+      console.log(`📡 [EmailService] Transporter SMTP inicializado (Puerto: ${port})`);
+    } else if (process.env.NODE_ENV === "production") {
+      console.error(
+        "❌ [EmailService] SMTP_USER / SMTP_PASS no configuradas en producción: los emails NO se enviarán."
+      );
     } else {
       console.warn(
-        "⚠️ [EmailService] Credenciales SMTP (SMTP_USER / SMTP_PASS) no configuradas. Los emails se imprimirán en consola (Modo Mock)."
+        "⚠️ [EmailService] Credenciales SMTP no configuradas. Modo Mock: los emails no se envían."
       );
     }
 
@@ -74,11 +83,22 @@ export class EmailService {
       process.env.EMAIL_FROM || `Cumpa <${process.env.SMTP_USER || "no-reply@cumpa.org"}>`;
 
     if (!transporter) {
-      console.log(`\n📨 ===== [EMAIL ENVIADO (MODO DESARROLLO/MOCK)] =====`);
-      console.log(`Para: ${to}`);
-      console.log(`Asunto: ${subject}`);
-      console.log(`Cuerpo HTML:\n${html}`);
-      console.log(`====================================================\n`);
+      // En producción nunca se simula el envío ni se vuelca el contenido (lleva tokens de acceso)
+      if (process.env.NODE_ENV === "production") {
+        return {
+          id: `failed-${Date.now()}`,
+          success: false,
+          error: "SMTP no configurado en producción.",
+        };
+      }
+      // Solo en desarrollo local se imprime el HTML para poder probar los enlaces
+      if (process.env.NODE_ENV === "development") {
+        console.log(`\n📨 ===== [EMAIL (MODO MOCK)] =====`);
+        console.log(`Para: ${to}`);
+        console.log(`Asunto: ${subject}`);
+        console.log(`Cuerpo HTML:\n${html}`);
+        console.log(`=================================\n`);
+      }
       return { id: `mock-${Date.now()}`, success: true };
     }
 
@@ -90,7 +110,7 @@ export class EmailService {
         html,
       });
 
-      console.log(`✅ [EmailService] Correo enviado exitosamente a: ${to} (MessageId: ${info.messageId})`);
+      console.log(`✅ [EmailService] Correo enviado a ${maskEmail(to)} (MessageId: ${info.messageId})`);
 
       return {
         id: info.messageId || `sent-${Date.now()}`,
@@ -257,7 +277,7 @@ export class EmailService {
   ): Promise<EmailResponse> {
     const frontendUrl = getPrimaryFrontendUrl();
     const reportUrl = `${frontendUrl}/seguimientos`;
-    const formattedDate = dueDate.toLocaleDateString("es-AR");
+    const formattedDate = formatDateAR(dueDate);
     const safeAdopterName = escapeHtml(adopterName);
     const safeAnimalName = escapeHtml(animalName);
 

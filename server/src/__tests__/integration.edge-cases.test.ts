@@ -14,7 +14,7 @@ import {
   ReportTargetType,
   ReportReason,
 } from "@prisma/client";
-import { seedUser, seedAnimal, seedInstitutionalProfile, generateTestToken } from "./helpers";
+import { seedUser, seedAnimal, seedInstitutionalProfile, generateTestToken, makeOneTimeToken, fakeJpeg } from "./helpers";
 import { db } from "./mockDb";
 
 describe("Integration Tests — Domain Happy Paths, Wrong Paths & Edge Cases", () => {
@@ -32,23 +32,25 @@ describe("Integration Tests — Domain Happy Paths, Wrong Paths & Edge Cases", (
       const resVerify = await request(app).get("/api/auth/verify-email/token-inexistente-123");
       expect(resVerify.status).toBe(400);
 
+      const expiredToken = makeOneTimeToken();
       await seedUser({
         email: "expirado@test.com",
-        resetPasswordToken: "expired-token-xyz",
+        resetPasswordToken: expiredToken,
         resetPasswordExpires: new Date(Date.now() - 60_000),
       });
 
       const resReset = await request(app)
         .post("/api/auth/reset-password")
-        .send({ token: "expired-token-xyz", newPassword: "NuevaPassword123!" });
+        .send({ token: expiredToken, newPassword: "NuevaPassword123!" });
 
       expect(resReset.status).toBe(400);
     });
 
     it("[Happy/Edge] reset-password exitoso debe desbloquear un usuario previamente bloqueado por rate limiting (429)", async () => {
+      const validResetToken = makeOneTimeToken();
       const user = await seedUser({
         email: "desbloqueo@test.com",
-        resetPasswordToken: "valid-reset-token-123",
+        resetPasswordToken: validResetToken,
         resetPasswordExpires: new Date(Date.now() + 3600_000),
       });
 
@@ -67,7 +69,7 @@ describe("Integration Tests — Domain Happy Paths, Wrong Paths & Edge Cases", (
       // Restablecer contraseña limpia el rate limiter
       const resetRes = await request(app)
         .post("/api/auth/reset-password")
-        .send({ token: "valid-reset-token-123", newPassword: "NuevaPassword123!" });
+        .send({ token: validResetToken, newPassword: "NuevaPassword123!" });
       expect(resetRes.status).toBe(200);
 
       // Ahora el login con la nueva contraseña debe funcionar
@@ -266,7 +268,7 @@ describe("Integration Tests — Domain Happy Paths, Wrong Paths & Edge Cases", (
       const invalidMonth = await request(app)
         .post(`/api/followups/${approveRes.body.followUpId}/report/7`)
         .set("Authorization", `Bearer ${generateTestToken(applicant1)}`)
-        .attach("image", Buffer.from("fake-img"), "foto.jpg");
+        .attach("image", fakeJpeg(), "foto.jpg");
       expect(invalidMonth.status).toBe(400);
     });
   });

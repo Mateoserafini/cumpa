@@ -14,7 +14,7 @@ export class AnimalsController {
 
   async getAnimalById(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const animal = await animalsService.getAnimalById(String(req.params.id));
+      const animal = await animalsService.getAnimalById(String(req.params.id), req.user);
       res.status(200).json(animal);
     } catch (error) {
       next(error);

@@ -15,19 +15,26 @@ import {
   ReportReviewStatus,
 } from "@prisma/client";
 import { db, MockUser, MockAnimal, MockInstitutionalProfile, MockReport } from "./mockDb";
+import { hashToken } from "../utils/tokens";
 
 export const TEST_JWT_SECRET = process.env.JWT_SECRET || "cumpa_test_jwt_secret_key_1234567890";
 
-export function generateTestToken(user: { id: string; email: string; role: Role }): string {
+export function generateTestToken(user: { id: string; email: string; role: Role; tokenVersion?: number }): string {
   return jwt.sign(
     {
       id: user.id,
       email: user.email,
       role: user.role,
+      tv: user.tokenVersion ?? 0,
     },
     TEST_JWT_SECRET,
-    { expiresIn: "7d" }
+    { expiresIn: "7d", algorithm: "HS256" }
   );
+}
+
+/** Token de un solo uso con el formato real (hex de 64), para sembrar en tests. */
+export function makeOneTimeToken(): string {
+  return crypto.randomBytes(32).toString("hex");
 }
 
 export async function seedUser(overrides: Partial<MockUser> = {}): Promise<MockUser> {
@@ -47,9 +54,17 @@ export async function seedUser(overrides: Partial<MockUser> = {}): Promise<MockU
     address: overrides.address || "Calle 123",
     avatarUrl: overrides.avatarUrl || null,
     isEmailVerified: overrides.isEmailVerified !== undefined ? overrides.isEmailVerified : true,
-    verificationToken: overrides.verificationToken || null,
-    resetPasswordToken: overrides.resetPasswordToken || null,
+    // Igual que en producción, en la base se guarda el hash del token (el test usa el valor en claro)
+    verificationToken: overrides.verificationToken ? hashToken(overrides.verificationToken) : null,
+    verificationExpires:
+      overrides.verificationExpires !== undefined
+        ? overrides.verificationExpires
+        : overrides.verificationToken
+          ? new Date(Date.now() + 24 * 60 * 60 * 1000)
+          : null,
+    resetPasswordToken: overrides.resetPasswordToken ? hashToken(overrides.resetPasswordToken) : null,
     resetPasswordExpires: overrides.resetPasswordExpires || null,
+    tokenVersion: overrides.tokenVersion ?? 0,
     createdAt: new Date(),
     updatedAt: new Date(),
     deletedAt: null,
@@ -150,4 +165,17 @@ export function seedReport(reporterId: string, overrides: Partial<MockReport> = 
 
   db.reports.push(report);
   return report;
+}
+
+/** Buffer con firma JPEG real (magic bytes FF D8 FF) para simular una foto subida. */
+export function fakeJpeg(label: string = "foto"): Buffer {
+  return Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]),
+    Buffer.from(`cumpa-test-${label}`),
+  ]);
+}
+
+/** Buffer con firma PDF real ("%PDF-") para simular una constancia subida. */
+export function fakePdf(label: string = "constancia"): Buffer {
+  return Buffer.from(`%PDF-1.4\n% cumpa-test-${label}\n`);
 }

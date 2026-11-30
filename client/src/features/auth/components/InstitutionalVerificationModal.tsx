@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Alert } from '@/components/feedback/Alert';
 import { Building2, X, CheckCircle2 } from 'lucide-react';
+import { useModalBehavior } from '@/hooks/useModalBehavior';
 
 interface InstitutionalVerificationModalProps {
   isOpen: boolean;
@@ -23,6 +24,8 @@ export const InstitutionalVerificationModal: React.FC<InstitutionalVerificationM
   const [documentFile, setDocumentFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useModalBehavior(isOpen, onClose, !isSubmitting);
 
   if (!isOpen) return null;
 
@@ -60,11 +63,12 @@ export const InstitutionalVerificationModal: React.FC<InstitutionalVerificationM
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
+    <div role="dialog" aria-modal="true" aria-label="Verificación institucional" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
       <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-xl border border-slate-100 relative max-h-[90vh] overflow-y-auto">
         <button
           type="button"
           onClick={onClose}
+          aria-label="Cerrar"
           className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 transition"
         >
           <X className="w-5 h-5" />

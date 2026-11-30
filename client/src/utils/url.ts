@@ -20,6 +20,20 @@ export function toSafeExternalUrl(raw?: string | null): string | null {
   }
 }
 
+/**
+ * URL de imagen segura para usar en <img src>: solo https (evita contenido mixto y esquemas
+ * como javascript: o data:). Devuelve null si no es válida.
+ */
+export function toSafeImageUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function toSafeInstagramUrl(raw?: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();

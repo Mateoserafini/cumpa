@@ -6,6 +6,7 @@ import { FollowUpStatus, ReportStatus } from "@prisma/client";
 import { seedUser, seedAnimal } from "./helpers";
 import { db } from "./mockDb";
 import emailService from "../modules/notifications/email.service";
+import { hashToken } from "../utils/tokens";
 
 const TEST_CRON_SECRET = "super_secret_cron_key_for_tests_123456";
 
@@ -297,9 +298,15 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
       expect(res.body.breachAlert).toEqual({
         overdueMarked: 1,
         criticalEscalated: 1,
+        alertsSent: 2,
+        followUpsClosed: 0,
         failed: 0,
       });
-      expect(res.body.tokenCleanup).toEqual({ tokensCleaned: 1 });
+      expect(res.body.tokenCleanup).toEqual({
+        tokensCleaned: 1,
+        verificationTokensCleaned: 0,
+        rateLimitRecordsPurged: 0,
+      });
 
       expect(alertSpy).toHaveBeenCalledTimes(1);
       expect(criticalSpy).toHaveBeenCalledTimes(1);
@@ -313,7 +320,8 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
       );
 
       expect(db.users.find((u) => u.id === userExpiredToken.id)?.resetPasswordToken).toBeNull();
-      expect(db.users.find((u) => u.id === userValidToken.id)?.resetPasswordToken).toBe("valid-tok");
+      // El token vigente se conserva (guardado como hash SHA-256)
+      expect(db.users.find((u) => u.id === userValidToken.id)?.resetPasswordToken).toBe(hashToken("valid-tok"));
     });
 
     it("[Regression/Edge] no debe degradar un FollowUp en ALERTA_DISPARADA a EN_MORA cuando vence un reporte posterior, y debe contabilizar fallos SMTP e ignorar expedientes eliminados", async () => {
@@ -360,6 +368,8 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
       expect(res.body.breachAlert).toEqual({
         overdueMarked: 1,
         criticalEscalated: 0,
+        alertsSent: 0,
+        followUpsClosed: 0,
         failed: 1,
       });
 

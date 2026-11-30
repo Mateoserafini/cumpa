@@ -1,11 +1,16 @@
 import React, { useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { storage } from '@/utils/storage';
+import { consumeOAuthNonce } from '@/utils/oauth';
 import { Spinner } from '@/components/ui/Spinner';
 
+/**
+ * Destino del login con Google. El backend redirige a /oauth-success#token=...&nonce=...
+ * El token viaja en el fragmento (#), que el navegador no envía a ningún servidor.
+ */
 export const OAuthSuccessPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
   const hasProcessedRef = useRef(false);
@@ -14,10 +19,19 @@ export const OAuthSuccessPage: React.FC = () => {
     if (hasProcessedRef.current) return;
     hasProcessedRef.current = true;
 
-    const token = searchParams.get('token')?.trim();
-    const error = searchParams.get('error');
+    const fragment = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const token = fragment.get('token')?.trim();
+    const nonce = fragment.get('nonce');
 
-    if (token) {
+    // Borrar el token de la barra de direcciones y del historial de inmediato
+    if (typeof window !== 'undefined' && window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+
+    // Solo se acepta un token si el login lo inició esta pestaña (anti login-CSRF)
+    const nonceMatches = consumeOAuthNonce(nonce);
+
+    if (token && nonceMatches) {
       storage.setToken(token);
       void refreshUser().then(() => {
         if (storage.getToken()) {
@@ -27,10 +41,9 @@ export const OAuthSuccessPage: React.FC = () => {
         }
       });
     } else {
-      console.error('Error de autenticación OAuth:', error);
       navigate('/login?error=oauth_failed', { replace: true });
     }
-  }, [searchParams, navigate, refreshUser]);
+  }, [location.hash, navigate, refreshUser]);
 
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center p-8 gap-4">
@@ -43,4 +56,3 @@ export const OAuthSuccessPage: React.FC = () => {
 };
 
 export default OAuthSuccessPage;
-

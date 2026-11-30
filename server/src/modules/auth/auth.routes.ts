@@ -11,21 +11,47 @@ import {
 } from "./auth.validation";
 import { validateRequest } from "../../middlewares/validateRequest.middleware";
 import { authenticateToken } from "../../middlewares/auth.middleware";
-import { loginRateLimiterMiddleware } from "../../middlewares/rateLimiter.middleware";
+import {
+  loginRateLimiterMiddleware,
+  registerRateLimit,
+  emailActionRateLimit,
+  emailTargetRateLimit,
+} from "../../middlewares/rateLimiter.middleware";
 import { getPrimaryFrontendUrl } from "../../utils/frontendUrl";
 import { parseOAuthRole } from "../../config/passport.config";
+import { createOAuthState, isValidOAuthNonce } from "../../utils/oauthState";
 
 const router = Router();
 
-// Registro e inicio de sesión tradicional (con rate limiting de 3 intentos fallidos)
-router.post("/register", registerValidation, validateRequest, authController.register);
+// Registro e inicio de sesión tradicional (rate limiting persistente compartido entre instancias)
+router.post("/register", registerRateLimit, registerValidation, validateRequest, authController.register);
 router.post("/login", loginRateLimiterMiddleware, loginValidation, validateRequest, authController.login);
 
 // Verificación de email y reseteo de password
 router.get("/verify-email/:token", verifyEmailValidation, validateRequest, authController.verifyEmail);
-router.post("/resend-verification", resendVerificationValidation, validateRequest, authController.resendVerification);
-router.post("/forgot-password", forgotPasswordValidation, validateRequest, authController.forgotPassword);
-router.post("/reset-password", resetPasswordValidation, validateRequest, authController.resetPassword);
+router.post(
+  "/resend-verification",
+  emailActionRateLimit("resend-verification"),
+  resendVerificationValidation,
+  validateRequest,
+  emailTargetRateLimit("resend-verification"),
+  authController.resendVerification
+);
+router.post(
+  "/forgot-password",
+  emailActionRateLimit("forgot-password"),
+  forgotPasswordValidation,
+  validateRequest,
+  emailTargetRateLimit("forgot-password"),
+  authController.forgotPassword
+);
+router.post(
+  "/reset-password",
+  emailActionRateLimit("reset-password"),
+  resetPasswordValidation,
+  validateRequest,
+  authController.resetPassword
+);
 
 // Sesión actual
 router.get("/me", authenticateToken, authController.getMe);
@@ -47,11 +73,18 @@ router.get("/google", (req, res, next) => {
     });
     return;
   }
+  // El navegador genera un nonce, lo guarda en sessionStorage y lo envía aquí.
+  // Viaja firmado dentro del `state` y vuelve al frontend, que lo compara (anti login-CSRF).
+  const nonce = req.query.nonce;
+  if (!isValidOAuthNonce(nonce)) {
+    res.redirect(`${getPrimaryFrontendUrl()}/login?error=oauth_failed`);
+    return;
+  }
   const requestedRole = parseOAuthRole(req.query.role);
   passport.authenticate("google", {
     scope: ["profile", "email"],
     session: false,
-    state: requestedRole,
+    state: createOAuthState(requestedRole, nonce),
   })(req, res, next);
 });
 

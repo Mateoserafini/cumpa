@@ -7,6 +7,8 @@ import type {
   MyPublicationItem,
 } from '../types/pet.types';
 import type { AnimalStatus } from '@/features/exploration/types/exploration.types';
+import { explorationService } from '@/features/exploration/services/explorationService';
+import { prepareImagesForUpload, UPLOAD_TIMEOUT_MS } from '@/utils/imageCompression';
 
 /**
  * Servicio para gestión y alta de publicaciones de animales.
@@ -47,9 +49,10 @@ export const petService = {
       formData.append('province', payload.province);
       formData.append('city', payload.city);
 
-      // Adjuntar archivos de imagen
+      // Adjuntar archivos de imagen (comprimidos para no superar el límite de 4,5 MB de Vercel)
       if (payload.images && payload.images.length > 0) {
-        payload.images.forEach((file) => {
+        const prepared = await prepareImagesForUpload(payload.images);
+        prepared.forEach((file) => {
           formData.append('images', file);
         });
       }
@@ -62,8 +65,10 @@ export const petService = {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
+        timeout: UPLOAD_TIMEOUT_MS,
       }
     );
+    explorationService.invalidateCatalog();
     return response.data;
   },
 
@@ -90,6 +95,7 @@ export const petService = {
       ENDPOINTS.ANIMALS.UPDATE(id),
       payload
     );
+    explorationService.invalidateCatalog();
     return response.data;
   },
 
@@ -106,6 +112,7 @@ export const petService = {
       newStatus?: AnimalStatus;
       animal: Partial<MyPublicationItem>;
     }>(ENDPOINTS.ANIMALS.UPDATE_STATUS(id), { status });
+    explorationService.invalidateCatalog();
     return response.data;
   },
 
@@ -117,6 +124,7 @@ export const petService = {
     const response = await apiClient.delete<{ message: string }>(
       ENDPOINTS.ANIMALS.DELETE(id)
     );
+    explorationService.invalidateCatalog();
     return response.data;
   },
 };

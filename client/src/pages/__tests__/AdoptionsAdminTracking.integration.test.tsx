@@ -127,10 +127,13 @@ describe('ApplicationsInboxPage integration', () => {
 
     // Switch back and approve received application
     await user.click(screen.getByRole('button', { name: /Recibidas en mis publicaciones/i }));
+    // Aprobar es irreversible: se pide confirmación
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await user.click(screen.getByRole('button', { name: /Aprobar Adopción/i }));
     await waitFor(() =>
       expect(adoptionService.updateStatus).toHaveBeenCalledWith('req-received-1', 'APROBADA')
     );
+    confirmSpy.mockRestore();
   });
 });
 
@@ -195,6 +198,12 @@ describe('AdminDashboardPage integration', () => {
     expect(screen.getAllByRole('button', { name: /Desestimar/i })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /Sancionar y Resolver/i })).toHaveLength(1);
 
+    // Sanctions require an explicit confirmation first; declining it must NOT call resolveReport
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    await user.click(screen.getByRole('button', { name: /Sancionar y Resolver/i }));
+    expect(adminService.resolveReport).not.toHaveBeenCalled();
+    confirmSpy.mockReturnValue(true);
+
     // Cancel prompt -> must NOT call resolveReport
     const promptSpy = vi.spyOn(window, 'prompt').mockReturnValueOnce(null);
     await user.click(screen.getByRole('button', { name: /Sancionar y Resolver/i }));
@@ -224,6 +233,7 @@ describe('AdminDashboardPage integration', () => {
       })
     );
     promptSpy.mockRestore();
+    confirmSpy.mockRestore();
   });
 });
 

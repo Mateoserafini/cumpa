@@ -7,6 +7,7 @@ import {
 } from "./contacts.validation";
 import { validateRequest } from "../../middlewares/validateRequest.middleware";
 import { authenticateToken } from "../../middlewares/auth.middleware";
+import { applicationRateLimit } from "../../middlewares/rateLimiter.middleware";
 
 const router = Router();
 
@@ -14,6 +15,7 @@ const router = Router();
 router.post(
   "/apply",
   authenticateToken,
+  applicationRateLimit,
   submitApplicationValidation,
   validateRequest,
   contactsController.submitApplication

@@ -4,6 +4,7 @@ import { adminService } from '../services/adminService';
 import type { ReportReason, ReportTargetType } from '../types/admin.types';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/feedback/Alert';
+import { useModalBehavior } from '@/hooks/useModalBehavior';
 
 interface ReportModalProps {
   isOpen: boolean;
@@ -33,6 +34,8 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useModalBehavior(isOpen, onClose, !isSubmitting);
 
   if (!isOpen) return null;
 
@@ -72,7 +75,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
+    <div role="dialog" aria-modal="true" aria-label="Denunciar publicación" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
       <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-xl border border-slate-100 relative max-h-[90vh] overflow-y-auto">
         <button
           type="button"

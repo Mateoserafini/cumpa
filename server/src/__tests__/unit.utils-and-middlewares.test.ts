@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import { Role } from "@prisma/client";
 import { getAllowedOrigins, getPrimaryFrontendUrl } from "../utils/frontendUrl";
 import { parseOAuthRole } from "../config/passport.config";
-import { LoginRateLimiter, loginRateLimiterMiddleware } from "../middlewares/rateLimiter.middleware";
+import { loginRateLimiter, loginRateLimiterMiddleware } from "../middlewares/rateLimiter.middleware";
 import { HttpError, errorHandler } from "../middlewares/errorHandler.middleware";
 import { authenticateToken } from "../middlewares/auth.middleware";
 import { requireRoles } from "../middlewares/roles.middleware";
@@ -76,72 +76,71 @@ describe("Unit Tests — Utils & Middlewares (Happy Paths, Wrong Paths & Edge Ca
     });
   });
 
-  describe("LoginRateLimiter & loginRateLimiterMiddleware", () => {
-    let limiter: LoginRateLimiter;
+  describe("LoginRateLimiter & loginRateLimiterMiddleware (persistente en DB)", () => {
+    const limiter = loginRateLimiter;
 
     beforeEach(() => {
-      limiter = new LoginRateLimiter();
-      vi.useFakeTimers();
+      vi.useFakeTimers({ toFake: ["Date"] });
     });
 
     afterEach(() => {
       vi.useRealTimers();
     });
 
-    it("[Happy] debe permitir hasta 2 intentos fallidos y limpiar al hacer reset", () => {
-      limiter.recordFailure("10.0.0.1", "user@test.com");
-      limiter.recordFailure("10.0.0.1", "user@test.com");
+    it("[Happy] debe permitir hasta 2 intentos fallidos y limpiar al hacer reset", async () => {
+      await limiter.recordFailure("10.0.0.1", "user@test.com");
+      await limiter.recordFailure("10.0.0.1", "user@test.com");
 
-      expect(limiter.getAttempts("10.0.0.1", "user@test.com")).toBe(2);
-      expect(limiter.isBlocked("10.0.0.1", "user@test.com")).toBe(false);
+      expect(await limiter.getAttempts("10.0.0.1", "user@test.com")).toBe(2);
+      expect(await limiter.isBlocked("10.0.0.1", "user@test.com")).toBe(false);
 
-      limiter.reset("10.0.0.1", "user@test.com");
-      expect(limiter.getAttempts("10.0.0.1", "user@test.com")).toBe(0);
+      await limiter.reset("10.0.0.1", "user@test.com");
+      expect(await limiter.getAttempts("10.0.0.1", "user@test.com")).toBe(0);
     });
 
-    it("[Wrong] debe bloquear exactamente al 3er intento fallido y el middleware debe lanzar HttpError 429", () => {
+    it("[Wrong] debe bloquear exactamente al 3er intento fallido y el middleware debe responder 429", async () => {
       const email = "bloqueado@test.com";
-      limiter.recordFailure("10.0.0.1", email);
-      limiter.recordFailure("10.0.0.1", email);
-      limiter.recordFailure("10.0.0.1", email);
+      await limiter.recordFailure("10.0.0.1", email);
+      await limiter.recordFailure("10.0.0.1", email);
+      await limiter.recordFailure("10.0.0.1", email);
 
-      expect(limiter.isBlocked("10.0.0.1", email)).toBe(true);
+      expect(await limiter.isBlocked("10.0.0.1", email)).toBe(true);
 
-      // Probar el middleware con el singleton exportado
-      const req: any = { ip: "127.0.0.99", socket: {}, body: { email } };
-      const res = createMockRes();
-      const next = vi.fn();
+      // El middleware deja pasar una IP sin intentos previos...
+      const freshNext = vi.fn();
+      await loginRateLimiterMiddleware({ ip: "127.0.0.99", socket: {}, body: { email } } as any, createMockRes(), freshNext);
+      expect(freshNext).toHaveBeenCalledWith();
 
-      // Sin intentos previos debe dejar pasar
-      loginRateLimiterMiddleware(req, res, next);
-      expect(next).toHaveBeenCalledTimes(1);
+      // ...y rechaza con 429 la IP bloqueada
+      const blockedNext = vi.fn();
+      await loginRateLimiterMiddleware({ ip: "10.0.0.1", socket: {}, body: { email } } as any, createMockRes(), blockedNext);
+      expect(blockedNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 429 }));
     });
 
-    it("[Edge] debe normalizar email (mayúsculas/espacios), aislar IPs y desbloquear tras 15 minutos", () => {
-      limiter.recordFailure("10.0.0.1", "  User@Test.COM ");
-      limiter.recordFailure("10.0.0.1", "user@test.com");
-      limiter.recordFailure("10.0.0.1", "USER@TEST.COM");
+    it("[Edge] debe normalizar email (mayúsculas/espacios), aislar IPs y desbloquear tras 15 minutos", async () => {
+      await limiter.recordFailure("10.0.0.1", "  User@Test.COM ");
+      await limiter.recordFailure("10.0.0.1", "user@test.com");
+      await limiter.recordFailure("10.0.0.1", "USER@TEST.COM");
 
-      expect(limiter.isBlocked("10.0.0.1", "user@test.com")).toBe(true);
-      expect(limiter.isBlocked("10.0.0.2", "user@test.com")).toBe(false);
+      expect(await limiter.isBlocked("10.0.0.1", "user@test.com")).toBe(true);
+      expect(await limiter.isBlocked("10.0.0.2", "user@test.com")).toBe(false);
 
       // Avanzar más de 15 minutos
-      vi.advanceTimersByTime(15 * 60 * 1000 + 1000);
-      expect(limiter.isBlocked("10.0.0.1", "user@test.com")).toBe(false);
-      expect(limiter.getAttempts("10.0.0.1", "user@test.com")).toBe(0);
+      vi.setSystemTime(Date.now() + 15 * 60 * 1000 + 1000);
+      expect(await limiter.isBlocked("10.0.0.1", "user@test.com")).toBe(false);
+      expect(await limiter.getAttempts("10.0.0.1", "user@test.com")).toBe(0);
     });
 
-    it("[Edge] reset por email debe limpiar bloqueos de múltiples IPs", () => {
-      limiter.recordFailure("1.1.1.1", "multi@test.com");
-      limiter.recordFailure("1.1.1.1", "multi@test.com");
-      limiter.recordFailure("1.1.1.1", "multi@test.com");
-      limiter.recordFailure("2.2.2.2", "multi@test.com");
-      limiter.recordFailure("2.2.2.2", "multi@test.com");
-      limiter.recordFailure("2.2.2.2", "multi@test.com");
+    it("[Edge] reset por email debe limpiar bloqueos de múltiples IPs", async () => {
+      for (const ip of ["1.1.1.1", "2.2.2.2"]) {
+        await limiter.recordFailure(ip, "multi@test.com");
+        await limiter.recordFailure(ip, "multi@test.com");
+        await limiter.recordFailure(ip, "multi@test.com");
+      }
 
-      limiter.reset(undefined, "MULTI@TEST.COM");
-      expect(limiter.isBlocked("1.1.1.1", "multi@test.com")).toBe(false);
-      expect(limiter.isBlocked("2.2.2.2", "multi@test.com")).toBe(false);
+      await limiter.reset(undefined, "MULTI@TEST.COM");
+      expect(await limiter.isBlocked("1.1.1.1", "multi@test.com")).toBe(false);
+      expect(await limiter.isBlocked("2.2.2.2", "multi@test.com")).toBe(false);
     });
   });
 

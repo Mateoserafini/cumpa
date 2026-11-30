@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { AnimalModality } from '@/features/exploration/types/exploration.types';
 import type { SubmitApplicationPayload } from '../types/adoption.types';
+import { useModalBehavior } from '@/hooks/useModalBehavior';
 
 interface AdoptionModalProps {
   isOpen: boolean;
@@ -45,9 +46,10 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
     phone: user?.phone || '',
     address: user?.address || '',
     housingType: 'CASA',
-    hasYard: true,
+    hasYard: false,
     hasOtherPets: false,
-    landlordAllowsPets: true,
+    // '' = vivienda propia / no aplica; 'SI' / 'NO' = respuesta del postulante que alquila
+    landlordAllowsPets: '' as '' | 'SI' | 'NO',
     message: '',
   });
 
@@ -76,6 +78,8 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
     setFieldErrors({});
     onClose();
   };
+
+  useModalBehavior(isOpen, handleClose, !isSubmitting);
 
   if (!isOpen) return null;
 
@@ -135,7 +139,9 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
       hasOtherPets: formData.hasOtherPets,
       hasYard: formData.hasYard,
       housingType: formData.housingType,
-      landlordAllowsPets: formData.landlordAllowsPets,
+      // Solo se informa si el postulante lo declaró (nunca se asume un "sí")
+      landlordAllowsPets:
+        formData.landlordAllowsPets === '' ? undefined : formData.landlordAllowsPets === 'SI',
     };
 
     try {
@@ -152,7 +158,7 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
+    <div role="dialog" aria-modal="true" aria-label="Postulación de adopción" className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
       <div className="relative bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden my-8">
         {/* Cabecera del Modal */}
         <div className="flex items-center justify-between p-6 border-b border-slate-100 bg-slate-50/50">
@@ -334,6 +340,27 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
                   disabled={isSubmitting}
                   leftIcon={<Home className="w-3.5 h-3.5" />}
                 />
+              </div>
+
+              <div className="flex flex-col gap-1.5 text-left">
+                <label
+                  htmlFor="landlordAllowsPets"
+                  className="text-xs font-semibold uppercase tracking-wider text-slate-700"
+                >
+                  Si alquilás, ¿el propietario permite mascotas?
+                </label>
+                <select
+                  id="landlordAllowsPets"
+                  name="landlordAllowsPets"
+                  value={formData.landlordAllowsPets}
+                  onChange={handleChange}
+                  disabled={isSubmitting}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                >
+                  <option value="">No alquilo (vivienda propia o familiar)</option>
+                  <option value="SI">Sí, el propietario lo permite</option>
+                  <option value="NO">No, o todavía no lo consulté</option>
+                </select>
               </div>
 
               {/* Preguntas de Tenencia Responsable */}

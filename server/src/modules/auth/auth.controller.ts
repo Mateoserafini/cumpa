@@ -25,7 +25,7 @@ export class AuthController {
 
   async verifyEmail(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const token = String(req.params.token);
+      const token = typeof req.params.token === "string" ? req.params.token : "";
       const result = await authService.verifyEmail(token);
       res.status(200).json(result);
     } catch (error) {
@@ -81,8 +81,11 @@ export class AuthController {
         return;
       }
       const token = authService.generateToken(user);
-      // Redirige al frontend con el token JWT
-      res.redirect(`${frontendUrl}/oauth-success?token=${encodeURIComponent(token)}`);
+      const nonce = (req as Request & { oauthNonce?: string }).oauthNonce || "";
+      // El token viaja en el fragmento (#): el navegador no lo envía al servidor ni queda en
+      // logs de Vercel/proxies. El nonce permite al frontend verificar que el login lo inició él.
+      const fragment = new URLSearchParams({ token, nonce }).toString();
+      res.redirect(`${frontendUrl}/oauth-success#${fragment}`);
     } catch (error) {
       next(error);
     }
