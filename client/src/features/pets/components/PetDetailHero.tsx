@@ -86,12 +86,12 @@ export const PetDetailHero: React.FC<PetDetailHeroProps> = ({
         {/* COLUMNA IZQUIERDA: VISOR DE FOTOS */}
         <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between bg-slate-50/60 border-b lg:border-b-0 lg:border-r border-slate-100">
           {/* Foto Principal */}
-          <div className="relative aspect-4/3 w-full rounded-2xl overflow-hidden bg-slate-200 shadow-inner">
+          <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-slate-200 shadow-inner">
             {currentImage ? (
               <img
                 src={currentImage}
                 alt={animal.name}
-                className="w-full h-full object-cover transition-all duration-300"
+                className="w-full h-full object-cover object-[50%_25%] transition-all duration-300"
               />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-slate-400">

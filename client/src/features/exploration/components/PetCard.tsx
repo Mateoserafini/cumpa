@@ -45,13 +45,13 @@ export const PetCard: React.FC<PetCardProps> = ({ animal }) => {
   return (
     <div className="group bg-white rounded-2xl overflow-hidden border border-slate-100 shadow-soft hover:shadow-card hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between">
       {/* Contenedor de Imagen y Badges Flotantes */}
-      <div className="relative aspect-4/3 w-full overflow-hidden bg-slate-100">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
         {animal.mainImage && !imageError ? (
           <img
             src={animal.mainImage}
             alt={animal.name}
             onError={() => setImageError(true)}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            className="w-full h-full object-cover object-[50%_25%] group-hover:scale-105 transition-transform duration-500"
             loading="lazy"
           />
         ) : (

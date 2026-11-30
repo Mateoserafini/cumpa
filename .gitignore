@@ -44,6 +44,8 @@ Thumbs.db
 
 # Agent Activity y notas locales de desarrollo (solo locales, nunca a Git)
 AgentActivity/
+AgentActivity/db-seed-demo/
+db-seed-demo/
 
 # Suite de tests locales del backend (solo locales, nunca a Git)
 server/test/

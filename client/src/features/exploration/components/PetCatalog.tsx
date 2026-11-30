@@ -36,7 +36,7 @@ export const PetCatalog: React.FC<PetCatalogProps> = ({
               key={index}
               className="bg-white rounded-2xl overflow-hidden border border-slate-100 shadow-soft animate-pulse flex flex-col justify-between"
             >
-              <div className="aspect-4/3 w-full bg-slate-200" />
+              <div className="aspect-[4/3] w-full bg-slate-200" />
               <div className="p-5 space-y-3">
                 <div className="flex justify-between items-center">
                   <div className="h-5 w-28 bg-slate-200 rounded-md" />
