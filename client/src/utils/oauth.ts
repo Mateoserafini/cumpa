@@ -13,7 +13,6 @@ export function buildGoogleAuthUrl(role?: string): string {
   try {
     sessionStorage.setItem(OAUTH_NONCE_KEY, nonce);
   } catch {
-    // Sin sessionStorage el login con Google no podrá validarse y fallará de forma segura
   }
   const params = new URLSearchParams({ nonce });
   if (role) params.set('role', role);

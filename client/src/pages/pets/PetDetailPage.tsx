@@ -73,7 +73,6 @@ export const PetDetailPage: React.FC = () => {
           copiedTimerRef.current = setTimeout(() => setCopiedLink(false), 2500);
         })
         .catch(() => {
-          // Portapapeles no disponible en contexto inseguro
         });
     }
   };
