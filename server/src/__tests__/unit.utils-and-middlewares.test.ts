@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import jwt from "jsonwebtoken";
-import { Role } from "@prisma/client";
+import { Role, Prisma } from "@prisma/client";
 import { getAllowedOrigins, getPrimaryFrontendUrl } from "../utils/frontendUrl";
 import { parseOAuthRole } from "../config/passport.config";
 import { loginRateLimiter, loginRateLimiterMiddleware } from "../middlewares/rateLimiter.middleware";
@@ -187,6 +187,50 @@ describe("Unit Tests — Utils & Middlewares (Happy Paths, Wrong Paths & Edge Ca
       expect(res.body.message).toBe("Ocurrió un error interno en el servidor.");
       expect(res.body.stack).toBeUndefined();
 
+      consoleSpy.mockRestore();
+    });
+
+    it("[Security/Regression] debe ocultar rutas locales y trazas internas en errores internos de Prisma incluso en desarrollo", () => {
+      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      process.env.NODE_ENV = "development";
+
+      const initErr = new Prisma.PrismaClientInitializationError(
+        "Error reading C:\\Users\\dev\\cumpa\\server\\prisma\\schema.prisma: P1001 Can't reach database server",
+        "6.19.3"
+      );
+      const initRes = createMockRes();
+      errorHandler(initErr, {} as any, initRes, vi.fn());
+      expect(initRes.statusCode).toBe(500);
+      expect(initRes.body).toEqual({
+        message: "Error de conexión o configuración de la base de datos.",
+      });
+      expect(JSON.stringify(initRes.body)).not.toContain("C:\\Users");
+      expect(JSON.stringify(initRes.body)).not.toContain("schema.prisma");
+
+      const otherPrismaErrors = [
+        new Prisma.PrismaClientUnknownRequestError("Unknown error at C:\\Users\\dev\\schema.prisma", {
+          clientVersion: "6.19.3",
+        }),
+        new Prisma.PrismaClientRustPanicError("Rust panic at C:\\Users\\dev\\schema.prisma", "6.19.3"),
+        new Prisma.PrismaClientValidationError("Invalid invocation at C:\\Users\\dev\\schema.prisma", {
+          clientVersion: "6.19.3",
+        }),
+        new Prisma.PrismaClientKnownRequestError("FK constraint at C:\\Users\\dev\\schema.prisma", {
+          code: "P2003",
+          clientVersion: "6.19.3",
+        }),
+      ];
+
+      for (const err of otherPrismaErrors) {
+        const res = createMockRes();
+        errorHandler(err, {} as any, res, vi.fn());
+        expect(res.statusCode).toBe(500);
+        expect(res.body).toEqual({ message: "Error interno al procesar los datos." });
+        expect(JSON.stringify(res.body)).not.toContain("C:\\Users");
+        expect(JSON.stringify(res.body)).not.toContain("schema.prisma");
+      }
+
+      expect(consoleSpy).toHaveBeenCalledTimes(1 + otherPrismaErrors.length);
       consoleSpy.mockRestore();
     });
   });
