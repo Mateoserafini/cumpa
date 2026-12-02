@@ -83,9 +83,7 @@ export const PetDetailHero: React.FC<PetDetailHeroProps> = ({
   return (
     <div className="bg-white rounded-3xl overflow-hidden border border-slate-100 shadow-card">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
-        {/* COLUMNA IZQUIERDA: VISOR DE FOTOS */}
         <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between bg-slate-50/60 border-b lg:border-b-0 lg:border-r border-slate-100">
-          {/* Foto Principal */}
           <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-slate-200 shadow-inner">
             {currentImage ? (
               <img
@@ -102,7 +100,6 @@ export const PetDetailHero: React.FC<PetDetailHeroProps> = ({
               </div>
             )}
 
-            {/* Badges superiores */}
             <div className="absolute top-4 inset-x-4 flex items-center justify-between pointer-events-none">
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/90 backdrop-blur-md text-slate-800 shadow-xs">
                 {modalityText}
@@ -121,7 +118,6 @@ export const PetDetailHero: React.FC<PetDetailHeroProps> = ({
             </div>
           </div>
 
-          {/* Carrusel de Miniaturas */}
           {animal.images.length > 1 && (
             <div className="flex items-center gap-2.5 mt-4 overflow-x-auto pb-1">
               {animal.images.map((img, idx) => (
@@ -146,7 +142,6 @@ export const PetDetailHero: React.FC<PetDetailHeroProps> = ({
           )}
         </div>
 
-        {/* COLUMNA DERECHA: INFORMACIÓN DESTACADA Y LLAMADO A LA ACCIÓN */}
         <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between space-y-6">
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-xs font-semibold uppercase tracking-wider mb-2">
@@ -173,7 +168,6 @@ export const PetDetailHero: React.FC<PetDetailHeroProps> = ({
               </span>
             </div>
 
-            {/* Matriz de Ficha Técnica Rápida */}
             <div className="grid grid-cols-2 gap-3 pt-6 mt-6 border-t border-slate-100 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                 <span className="text-slate-400 block mb-0.5">Tamaño</span>
@@ -200,7 +194,6 @@ export const PetDetailHero: React.FC<PetDetailHeroProps> = ({
             </div>
           </div>
 
-          {/* CTA POSTULARSE */}
           <div className="pt-4 border-t border-slate-100 space-y-2">
             <Button
               type="button"

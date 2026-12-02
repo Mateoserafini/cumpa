@@ -1,7 +1,3 @@
-/**
- * Rendimiento del catálogo: imágenes optimizadas, precarga desde el inicio y caché.
- * (requisito: que al abrir "Explorar" las fotos de los animales ya estén descargadas)
- */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, renderHook, waitFor, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -52,7 +48,6 @@ function page(animals: AnimalSummary[], pageNumber = 1): PaginatedAnimalsRespons
   return { total: animals.length, totalPages: 1, page: pageNumber, limit: 12, data: animals };
 }
 
-// Registra las imágenes que el navegador descargaría
 const loadedImages: string[] = [];
 class FakeImage {
   onload: (() => void) | null = null;
@@ -186,7 +181,6 @@ describe('Precarga del catálogo desde el inicio', () => {
     expect(loadedImages).toHaveLength(PREFETCH_IMAGE_COUNT);
     expect(loadedImages[0]).toBe(optimizeImageUrl(animals[0].mainImage, CARD_IMAGE_WIDTH));
 
-    // Una segunda llamada (otra página visitada) no repite el trabajo
     await prefetchCatalog();
     expect(apiClient.get).toHaveBeenCalledTimes(1);
   });
@@ -222,8 +216,8 @@ describe('usePetSearch — condiciones de carrera', () => {
     const { result } = renderHook(() => usePetSearch({ autoFetch: true }));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    act(() => result.current.updateFilters({ species: 'PERRO' })); // lenta
-    act(() => result.current.updateFilters({ species: 'GATO' })); // rápida
+    act(() => result.current.updateFilters({ species: 'PERRO' }));
+    act(() => result.current.updateFilters({ species: 'GATO' }));
     await waitFor(() => expect(result.current.animals.map((a) => a.id)).toEqual(['gato']));
 
     await act(async () => {

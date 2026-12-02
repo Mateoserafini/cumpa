@@ -1,9 +1,3 @@
-/**
- * Configuración centralizada de variables de entorno para el cliente Vite de Cumpa.
- * Garantiza compatibilidad tanto con VITE_API_BASE_URL como con VITE_API_URL,
- * y normaliza la URL para asegurar que siempre apunte a /api sin importar
- * si se configuró con o sin barra final o sin el segmento /api.
- */
 export const DEFAULT_DEV_API_URL = 'http://localhost:3000/api';
 
 export function resolveApiUrl(env: { VITE_API_URL?: string; VITE_API_BASE_URL?: string }): string {

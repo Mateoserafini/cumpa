@@ -113,7 +113,6 @@ export const SubmitReportModal: React.FC<SubmitReportModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Selector de Foto */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-2">
               Fotografía Obligatoria (JPG / PNG / WebP, máx 5MB) *
@@ -154,7 +153,6 @@ export const SubmitReportModal: React.FC<SubmitReportModalProps> = ({
             )}
           </div>
 
-          {/* Notas y comentarios */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-2">
               Comentarios sobre su adaptación y bienestar (Opcional)

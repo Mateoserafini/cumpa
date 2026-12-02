@@ -1,7 +1,3 @@
-/**
- * Contratos de tipos TypeScript para el Módulo de Exploración y Búsqueda de Mascotas.
- */
-
 export type AnimalSpecies = 'PERRO' | 'GATO' | 'OTRO';
 
 export type AnimalSex = 'MACHO' | 'HEMBRA';
@@ -27,9 +23,6 @@ export interface AnimalPublisherSummary {
   isVerifiedInstitution: boolean;
 }
 
-/**
- * Resumen de animal en la grilla del catálogo (GET /api/animals)
- */
 export interface AnimalSummary {
   id: string;
   name: string;
@@ -47,9 +40,6 @@ export interface AnimalSummary {
   publisher: AnimalPublisherSummary;
 }
 
-/**
- * Parámetros de consulta y filtrado (Query Params)
- */
 export interface PetQueryParams {
   page?: number;
   limit?: number;
@@ -63,9 +53,6 @@ export interface PetQueryParams {
   search?: string;
 }
 
-/**
- * Respuesta paginada del backend al consultar animales
- */
 export interface PaginatedAnimalsResponse {
   total: number;
   totalPages: number;

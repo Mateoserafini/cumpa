@@ -45,8 +45,6 @@ export const AdminDashboardPage: React.FC = () => {
     setActiveTab(tabFromPath(location.pathname));
   }, [location.pathname]);
 
-  // Cada carga propaga su error para que el panel lo muestre (antes se ocultaba en la consola
-  // y un 403/500 dejaba el panel vacío como si no hubiera datos)
   const fetchStats = async () => {
     const data = await adminService.getStats();
     setStats(data);
@@ -125,7 +123,6 @@ export const AdminDashboardPage: React.FC = () => {
     status: 'RESUELTO' | 'DESESTIMADO',
     takeAction?: 'BAN_USER' | 'DELETE_ANIMAL' | 'NONE'
   ) => {
-    // Las sanciones son irreversibles: se pide confirmación explícita antes de continuar
     if (takeAction === 'BAN_USER' || takeAction === 'DELETE_ANIMAL') {
       const confirmed = window.confirm(
         takeAction === 'BAN_USER'
@@ -167,7 +164,6 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* Encabezado */}
       <div>
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-semibold uppercase tracking-wider mb-2">
           <ShieldAlert className="w-3.5 h-3.5" /> Panel de Control de Administrador
@@ -192,7 +188,6 @@ export const AdminDashboardPage: React.FC = () => {
         </Alert>
       )}
 
-      {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
         <button
           type="button"
@@ -243,7 +238,6 @@ export const AdminDashboardPage: React.FC = () => {
             Las métricas no están disponibles en este momento.
           </div>
         ) : (
-        /* VISTA DE MÉTRICAS */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
             <div className="flex items-center gap-3 mb-2">
@@ -297,7 +291,6 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
         )
       ) : activeTab === 'INSTITUTIONS' ? (
-        /* VISTA DE INSTITUCIONES */
         institutions.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
             No hay instituciones pendientes de verificación en este momento.
@@ -367,7 +360,6 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )
       ) : (
-        /* VISTA DE DENUNCIAS */
         reports.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
             No hay denuncias pendientes de moderación.

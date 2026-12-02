@@ -28,10 +28,6 @@ interface HamburgerButtonProps {
   buttonRef?: React.RefObject<HTMLButtonElement>;
 }
 
-/**
- * Botón hamburguesa clásico: tres barras que se transforman en una "X" al abrir.
- * Área táctil de 44×44 px (recomendación de accesibilidad para pantallas táctiles).
- */
 export const HamburgerButton: React.FC<HamburgerButtonProps> = ({
   isOpen,
   onToggle,
@@ -88,12 +84,6 @@ const itemClasses = ({ isActive }: { isActive: boolean }) =>
       : 'text-slate-700 hover:bg-slate-100 active:bg-slate-200'
   );
 
-/**
- * Drawer lateral deslizable para navegación mobile (estándar app nativa/web moderna):
- * - Renderizado en Portal para evitar clipping del backdrop-blur del header.
- * - Backdrop full-screen con cierre al tocar afuera, Escape o resize a escritorio (md+).
- * - Tarjeta de usuario con avatar saneado, CTA Publicar Mascota, lista vertical con íconos y footer fijo.
- */
 export const MobileMenu: React.FC<MobileMenuProps> = ({
   isOpen,
   onClose,
@@ -107,7 +97,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
 
-  // Escape para cerrar, bloqueo de scroll, cierre automático al pasar a desktop y manejo de foco
   useEffect(() => {
     if (!isOpen) {
       if (wasOpenRef.current) {
@@ -151,7 +140,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
 
   return createPortal(
     <div className="md:hidden">
-      {/* Backdrop full-screen: tocarlo cierra el drawer */}
       <div
         data-testid="mobile-menu-overlay"
         className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-[1px] transition-opacity animate-fadeIn motion-reduce:animate-none"
@@ -159,7 +147,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
         aria-hidden="true"
       />
 
-      {/* Drawer lateral deslizable */}
       <div
         id={MOBILE_MENU_ID}
         role="dialog"
@@ -167,7 +154,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
         aria-label="Menú de navegación"
         className="fixed inset-y-0 left-0 z-50 flex w-[85vw] max-w-xs flex-col bg-white shadow-2xl transition-transform duration-300 ease-out motion-reduce:transition-none"
       >
-        {/* Cabecera del Drawer */}
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
           <Link to="/" onClick={onClose} className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-lg text-white shadow-xs">
@@ -194,7 +180,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
           </button>
         </div>
 
-        {/* Contenido scrolleable */}
         <nav
           aria-label="Menú principal"
           className="flex flex-1 flex-col overflow-y-auto px-4 pb-6 pt-4"
@@ -309,7 +294,6 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
             </li>
           </ul>
 
-          {/* Footer pegado abajo */}
           <div className="mt-auto flex flex-col gap-2 border-t border-slate-100 pt-4">
             {isAuthenticated ? (
               <button

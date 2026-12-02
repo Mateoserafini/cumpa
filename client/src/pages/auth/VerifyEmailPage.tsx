@@ -10,14 +10,12 @@ export const VerifyEmailPage: React.FC = () => {
   const { token: routeToken } = useParams<{ token?: string }>();
   const navigate = useNavigate();
 
-  // Soporta tanto ?token=... como /verificar-cuenta/:token
   const token = routeToken || searchParams.get('token');
 
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState<string>('');
   const [countdown, setCountdown] = useState<number>(5);
 
-  // Evita doble ejecución en React 18 Strict Mode
   const hasExecutedRef = useRef(false);
 
   useEffect(() => {
@@ -51,7 +49,6 @@ export const VerifyEmailPage: React.FC = () => {
     void activateAccount();
   }, [token]);
 
-  // Cuenta regresiva para redirigir al login en caso de éxito
   useEffect(() => {
     if (status !== 'success') return;
 
@@ -71,7 +68,6 @@ export const VerifyEmailPage: React.FC = () => {
   return (
     <div className="w-full max-w-md mx-auto">
       <div className="bg-white rounded-2xl shadow-card border border-slate-100 p-8 text-center">
-        {/* 1. Estado Cargando */}
         {status === 'loading' && (
           <div className="py-6 flex flex-col items-center gap-4">
             <Spinner size="xl" variant="brand" />
@@ -84,7 +80,6 @@ export const VerifyEmailPage: React.FC = () => {
           </div>
         )}
 
-        {/* 2. Estado Éxito */}
         {status === 'success' && (
           <div className="py-4 flex flex-col items-center">
             <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4 shadow-sm ring-8 ring-emerald-50/50">
@@ -117,7 +112,6 @@ export const VerifyEmailPage: React.FC = () => {
           </div>
         )}
 
-        {/* 3. Estado Error */}
         {status === 'error' && (
           <div className="py-4 flex flex-col items-center">
             <div className="w-16 h-16 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mb-4 shadow-sm ring-8 ring-rose-50/50">

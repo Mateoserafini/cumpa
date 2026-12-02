@@ -5,7 +5,6 @@ import { AuthLayout } from '@/layouts/AuthLayout';
 import { ProtectedRoute } from './ProtectedRoute';
 import { RoleGuard } from './RoleGuard';
 
-// Páginas: la de inicio va en el bundle principal; el resto se descarga bajo demanda
 import { HomePage } from '@/pages/HomePage';
 import { PageLoader } from '@/components/feedback/PageLoader';
 import { loadCatalogPage } from '@/features/exploration/hooks/usePrefetchCatalog';
@@ -28,15 +27,10 @@ const TrackingPage = lazy(() => import('@/pages/tracking/TrackingPage'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
-/**
- * Enrutador principal de la aplicación Cumpa (React Router v6).
- * Estructura jerárquica con Layouts compartidos y control de acceso (RBAC).
- */
 export const AppRoutes: React.FC = () => {
   return (
     <Suspense fallback={<PageLoader />}>
     <Routes>
-      {/* 1. Rutas con AuthLayout (Autenticación / Registro / OAuth Callback / Verificación) */}
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/registro" element={<RegisterPage />} />
@@ -52,15 +46,12 @@ export const AppRoutes: React.FC = () => {
         <Route path="/auth/callback" element={<OAuthSuccessPage />} />
       </Route>
 
-      {/* 2. Rutas con MainLayout (Navegación general) */}
       <Route element={<MainLayout />}>
-        {/* Rutas Públicas */}
         <Route path="/" element={<HomePage />} />
         <Route path="/explorar" element={<CatalogPage />} />
         <Route path="/mascotas/:id" element={<PetDetailPage />} />
         <Route path="/contacto" element={<ContactPage />} />
 
-        {/* Rutas Protegidas Comunes (Exigen sesión activa con JWT) */}
         <Route element={<ProtectedRoute />}>
           <Route path="/perfil" element={<ProfilePage />} />
           <Route path="/publicar" element={<CreatePetPage />} />
@@ -69,7 +60,6 @@ export const AppRoutes: React.FC = () => {
           <Route path="/solicitudes" element={<ApplicationsInboxPage />} />
           <Route path="/seguimientos" element={<TrackingPage />} />
 
-          {/* Rutas Exclusivas de Administración (Role: ADMIN) */}
           <Route element={<RoleGuard allowedRoles={['ADMIN']} />}>
             <Route path="/admin" element={<AdminDashboardPage />} />
             <Route path="/admin/instituciones" element={<AdminDashboardPage />} />
@@ -77,7 +67,6 @@ export const AppRoutes: React.FC = () => {
           </Route>
         </Route>
 
-        {/* Ruta comodín 404 */}
         <Route path="/404" element={<NotFoundPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

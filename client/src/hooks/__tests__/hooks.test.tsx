@@ -11,7 +11,6 @@ vi.mock('@/features/exploration/services/explorationService', () => ({
   explorationService: {
     getAnimals: vi.fn(),
     getAnimalById: vi.fn(),
-    // Sin datos precargados: el hook debe pedir el catálogo a la API
     peekAnimals: vi.fn(() => null),
   },
 }));
@@ -126,7 +125,6 @@ describe('usePetSearch hook', () => {
     expect(result.current.animals).toHaveLength(1);
     expect(explorationService.getAnimals).toHaveBeenCalledWith({ page: 1, limit: 12 });
 
-    // Apply species & search filters
     act(() => {
       result.current.updateFilters({ species: 'PERRO', search: 'Milo' });
     });
@@ -138,7 +136,6 @@ describe('usePetSearch hook', () => {
       search: 'Milo',
     });
 
-    // Clear filters must NOT leak previous species/search keys into query params
     act(() => {
       result.current.clearFilters();
     });

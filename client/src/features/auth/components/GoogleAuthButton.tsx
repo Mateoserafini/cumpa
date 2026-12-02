@@ -15,7 +15,6 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
   label = 'Continuar con Google',
 }) => {
   const handleGoogleLogin = () => {
-    // Redirige al endpoint de OAuth del backend con el rol elegido y un nonce anti-CSRF
     window.location.href = buildGoogleAuthUrl(role);
   };
 

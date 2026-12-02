@@ -8,9 +8,6 @@ import type {
 } from '../types/admin.types';
 
 export const adminService = {
-  /**
-   * Radica una denuncia ciudadana sobre una publicación o un usuario (cualquier usuario autenticado).
-   */
   async createReport(
     payload: CreateReportPayload
   ): Promise<{ message: string; reportId: string }> {
@@ -20,17 +17,11 @@ export const adminService = {
     );
     return response.data;
   },
-  /**
-   * Obtiene métricas e indicadores de rendimiento de la plataforma.
-   */
   async getStats(): Promise<AdminStats> {
     const response = await apiClient.get<AdminStats>(ENDPOINTS.ADMIN.STATS);
     return response.data;
   },
 
-  /**
-   * Obtiene la cola de organizaciones con personería pendiente de verificación.
-   */
   async getPendingInstitutions(): Promise<PendingInstitution[]> {
     const response = await apiClient.get<PendingInstitution[]>(
       ENDPOINTS.ADMIN.INSTITUTIONS_PENDING
@@ -38,9 +29,6 @@ export const adminService = {
     return response.data;
   },
 
-  /**
-   * Dictamina la aprobación o rechazo de una institución.
-   */
   async verifyInstitution(
     id: string,
     status: 'APROBADA' | 'RECHAZADA',
@@ -53,9 +41,6 @@ export const adminService = {
     return response.data;
   },
 
-  /**
-   * Obtiene el listado de denuncias registradas por los usuarios.
-   */
   async getReports(params?: {
     status?: string;
     targetType?: string;
@@ -68,9 +53,6 @@ export const adminService = {
     return response.data;
   },
 
-  /**
-   * Dictamina la resolución de una denuncia ciudadana y aplica sanciones.
-   */
   async resolveReport(
     id: string,
     payload: {

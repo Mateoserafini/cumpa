@@ -70,12 +70,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }, [logout]);
 
-  // Al montar el proveedor, verificar si existe token guardado y recuperar perfil
   useEffect(() => {
     void refreshUser();
   }, [refreshUser]);
 
-  // Escuchar eventos globales de 401 emitidos por el apiClient
   useEffect(() => {
     const handleUnauthorized = () => {
       logout();
@@ -87,8 +85,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [logout]);
 
-  // Sincroniza la sesión entre pestañas: cerrar sesión (o iniciarla) en una pestaña
-  // se refleja en las demás sin esperar a un 401
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
       if (event.key !== AUTH_TOKEN_STORAGE_KEY) return;
@@ -107,12 +103,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       const response = await authService.login(credentials);
       setToken(response.token);
-      // Tras el login exitoso, obtenemos el perfil completo con institutionalProfile
       try {
         const fullProfile = await authService.getMe();
         setUser(fullProfile);
       } catch {
-        // Fallback básico con los datos devueltos en el login
         setUser({
           id: response.user.id,
           email: response.user.email,

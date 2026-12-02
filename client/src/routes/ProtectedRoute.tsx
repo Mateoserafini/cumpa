@@ -23,7 +23,6 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   }
 
   if (!isAuthenticated) {
-    // Redirecciona al login recordando la ubicación a la que intentaba ingresar
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

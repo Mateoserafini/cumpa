@@ -77,7 +77,6 @@ export const AccountTypeSelector: React.FC<AccountTypeSelectorProps> = ({
               disabled && 'opacity-60 cursor-not-allowed'
             )}
           >
-            {/* Contenedor de Icono */}
             <div
               className={cn(
                 'w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors',
@@ -87,7 +86,6 @@ export const AccountTypeSelector: React.FC<AccountTypeSelectorProps> = ({
               {option.icon}
             </div>
 
-            {/* Contenido descriptivo */}
             <div className="flex-1 min-w-0 pr-6">
               <div className="flex flex-wrap items-center gap-2 mb-0.5">
                 <h4 className="text-sm font-bold text-slate-900 leading-tight">
@@ -109,7 +107,6 @@ export const AccountTypeSelector: React.FC<AccountTypeSelectorProps> = ({
               </p>
             </div>
 
-            {/* Indicador de Selección Circular */}
             <div
               className={cn(
                 'absolute right-4 top-4 w-5 h-5 rounded-full border flex items-center justify-center transition-all',

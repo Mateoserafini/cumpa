@@ -1,7 +1,3 @@
-/**
- * Menú hamburguesa en mobile (requisito: que se vea y funcione como un menú hamburguesa
- * real, manteniendo todos los accesos).
- */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -79,7 +75,6 @@ describe('MobileMenu', () => {
     const nav = screen.getByRole('navigation', { name: 'Menú principal' });
     const links = within(nav).getAllByRole('link').map((l) => l.textContent?.trim());
     expect(links).toEqual(['Inicio', 'Explorar Mascotas', 'Contacto y Soporte', 'Iniciar Sesión', 'Registrarse']);
-    // Cada ítem ocupa todo el ancho con área táctil amplia
     within(nav).getAllByRole('listitem').forEach((li) => {
       expect(li.firstElementChild?.className).toContain('w-full');
       expect(li.firstElementChild?.className).toContain('py-3');
