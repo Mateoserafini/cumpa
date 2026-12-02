@@ -109,7 +109,7 @@ export class AnimalsService {
         include: {
           images: {
             orderBy: { order: "asc" },
-            take: 1, // Foto principal para tarjeta
+            take: 1,
           },
           publisher: {
             select: {

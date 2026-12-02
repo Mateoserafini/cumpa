@@ -78,7 +78,7 @@ export async function resolveGoogleOAuthUser(
         avatarUrl: profile.photos?.[0]?.value,
         role: assignedRole,
         isEmailVerified: true,
-        province: "Buenos Aires", // Default inicial editable en su perfil
+        province: "Buenos Aires",
         city: "CABA",
       },
     });
@@ -127,7 +127,7 @@ export function configurePassport(): void {
           clientID: googleClientId,
           clientSecret: googleClientSecret,
           callbackURL: callbackUrl,
-          proxy: true, // Respeta encabezados X-Forwarded-Proto en Render/Cloudflare para https
+          proxy: true,
           passReqToCallback: true,
         },
         async (req: Request, _accessToken, _refreshToken, profile, done) => {

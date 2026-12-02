@@ -21,7 +21,6 @@ const emailField = () =>
     .trim()
     .isEmail()
     .withMessage("Debe proporcionar un correo electrónico válido.")
-    // Mismas opciones por defecto que antes: los emails ya guardados se normalizaron así.
     .normalizeEmail()
     .isLength({ max: 254 })
     .withMessage("El correo electrónico es demasiado largo.");
