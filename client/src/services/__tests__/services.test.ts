@@ -150,7 +150,6 @@ describe('API Services unit tests', () => {
       expect((sentData as FormData).get('isNeutered')).toBe('true');
       expect((sentData as FormData).get('approximateAgeMonths')).toBe('14');
       expect((sentData as FormData).getAll('images')).toHaveLength(1);
-      // Las subidas usan un timeout extendido (redes móviles lentas)
       expect(config).toEqual({ headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 });
     });
 

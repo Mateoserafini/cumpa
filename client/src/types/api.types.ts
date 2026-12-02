@@ -1,7 +1,3 @@
-/**
- * Contratos de datos genéricos para la comunicación con la API REST de Cumpa.
- */
-
 export interface ApiResponse<T = unknown> {
   message?: string;
   data?: T;

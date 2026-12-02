@@ -57,7 +57,6 @@ export const ProfilePage: React.FC = () => {
         </div>
       )}
 
-      {/* Banner de Bienvenida */}
       <div className="bg-white rounded-2xl shadow-card border border-slate-100 overflow-hidden mb-8">
         <div className="bg-gradient-to-r from-brand-600 to-brand-700 px-6 py-8 text-white flex flex-col sm:flex-row items-center gap-6">
           <div className="w-20 h-20 rounded-2xl bg-white/20 backdrop-blur-md border-2 border-white/40 flex items-center justify-center text-3xl font-extrabold uppercase shadow-inner overflow-hidden shrink-0">
@@ -100,10 +99,8 @@ export const ProfilePage: React.FC = () => {
           </Button>
         </div>
 
-        {/* Detalles del Perfil */}
         <div className="p-6 sm:p-8 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Información Personal */}
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">
@@ -174,7 +171,6 @@ export const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            {/* Estado de Personería / Rol */}
             <div className="space-y-4">
               <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">
                 Tipo de Actor y Permisos

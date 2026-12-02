@@ -98,16 +98,13 @@ describe('ApplicationsInboxPage integration', () => {
     await waitFor(() => expect(screen.getByText(/Postulación para Rocky/i)).toBeInTheDocument());
     expect(screen.getByRole('button', { name: /Aprobar Adopción/i })).toBeInTheDocument();
 
-    // Switch to Sent tab -> publisher actions MUST NOT appear, publisher name and rejectionReason appear
     await user.click(screen.getByRole('button', { name: /Enviadas por mí/i }));
     expect(screen.getByText(/Postulación para Nina/i)).toBeInTheDocument();
     expect(screen.getByText(/Refugio Sur/i)).toBeInTheDocument();
     expect(screen.getByText(/Buscamos hogar sin escaleras/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Aprobar Adopción/i })).not.toBeInTheDocument();
 
-    // Switch back and approve received application
     await user.click(screen.getByRole('button', { name: /Recibidas en mis publicaciones/i }));
-    // Aprobar es irreversible: se pide confirmación
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await user.click(screen.getByRole('button', { name: /Aprobar Adopción/i }));
     await waitFor(() =>
@@ -174,23 +171,19 @@ describe('AdminDashboardPage integration', () => {
       expect(screen.getByText(/Solicitan transferencia bancaria previa/i)).toBeInTheDocument()
     );
 
-    // Only PENDIENTE report should have action buttons (Desestimar, Eliminar publicación, Banear publicador)
     expect(screen.getAllByRole('button', { name: /Desestimar/i })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /Eliminar publicación/i })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /Banear publicador/i })).toHaveLength(1);
 
-    // Sanctions require an explicit confirmation first; declining it must NOT call resolveReport
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
     await user.click(screen.getByRole('button', { name: /Eliminar publicación/i }));
     expect(adminService.resolveReport).not.toHaveBeenCalled();
     confirmSpy.mockReturnValue(true);
 
-    // Cancel prompt -> must NOT call resolveReport
     const promptSpy = vi.spyOn(window, 'prompt').mockReturnValueOnce(null);
     await user.click(screen.getByRole('button', { name: /Eliminar publicación/i }));
     expect(adminService.resolveReport).not.toHaveBeenCalled();
 
-    // Too short notes (< 10 chars) -> shows validation alert, does NOT call API
     promptSpy.mockReturnValueOnce('corto');
     await user.click(screen.getByRole('button', { name: /Eliminar publicación/i }));
     expect(
@@ -198,7 +191,6 @@ describe('AdminDashboardPage integration', () => {
     ).toBeInTheDocument();
     expect(adminService.resolveReport).not.toHaveBeenCalled();
 
-    // Valid notes -> calls resolveReport with DELETE_ANIMAL
     vi.mocked(adminService.resolveReport).mockResolvedValueOnce({
       message: 'OK',
       reportId: 'rep-pending',

@@ -94,7 +94,6 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
 
   return (
     <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-100 shadow-soft space-y-6">
-      {/* Encabezado del Expediente */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center text-xl font-bold overflow-hidden shadow-xs shrink-0">
@@ -152,7 +151,6 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
         </Alert>
       )}
 
-      {/* LÍNEA DE TIEMPO INTERACTIVA DE LOS 6 MESES */}
       <div className="relative pl-6 sm:pl-8 space-y-8 before:absolute before:left-3 sm:before:left-4 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
         {followUp.reports.map((report) => {
           const isCompleted = report.status === 'CUMPLIDO';
@@ -166,7 +164,6 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
 
           return (
             <div key={report.id || report.monthNumber} className="relative group">
-              {/* Nodo Circular en la Línea */}
               <div
                 className={`absolute -left-6 sm:-left-8 top-1 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
                   isCompleted
@@ -183,7 +180,6 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
                 )}
               </div>
 
-              {/* Tarjeta del Reporte */}
               <div className="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-100 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -198,10 +194,8 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
                   </span>
                 </div>
 
-                {/* Si el reporte fue presentado */}
                 {isCompleted ? (
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-2">
-                    {/* Foto enviada por el adoptante */}
                     {report.imageUrl && (
                       <div className="sm:col-span-4 aspect-[4/3] rounded-xl overflow-hidden bg-slate-200 shadow-xs border border-slate-200">
                         <img
@@ -212,7 +206,6 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
                       </div>
                     )}
 
-                    {/* Comentarios del adoptante y revisión */}
                     <div className="sm:col-span-8 space-y-2 text-xs">
                       {report.notes && (
                         <div className="p-3 rounded-xl bg-white border border-slate-100 text-slate-700 leading-relaxed">
@@ -279,7 +272,6 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
                     </div>
                   </div>
                 ) : (
-                  /* Reporte pendiente o atrasado */
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
                     <p className="text-xs text-slate-500">
                       {isOverdue
@@ -328,7 +320,6 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
         })}
       </div>
 
-      {/* Modal de Carga de Reporte */}
       <SubmitReportModal
         key={modalState.isOpen ? `open-${modalState.monthNumber}` : 'closed'}
         isOpen={modalState.isOpen}

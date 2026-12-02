@@ -126,7 +126,6 @@ describe('ContactPage integration', () => {
     );
     await user.click(screen.getByRole('button', { name: /Enviar mensaje/i }));
 
-    // Sin endpoint de contacto, la consulta se abre en el correo del usuario (no se finge un envío)
     expect(screen.getByText(/¡Tu mensaje está listo para enviar!/i)).toBeInTheDocument();
     expect(screen.getByText(/María Gómez/)).toBeInTheDocument();
 
@@ -172,7 +171,6 @@ describe('PetDetailPage + ReportModal + AdoptionModal integration', () => {
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Milo' })).toBeInTheDocument());
 
-    // Open ReportModal and submit
     await user.click(screen.getByRole('button', { name: /Reportar/i }));
     await user.type(
       screen.getByLabelText(/Detalle de lo ocurrido/i),
@@ -182,7 +180,6 @@ describe('PetDetailPage + ReportModal + AdoptionModal integration', () => {
     await waitFor(() => expect(screen.getByText(/¡Denuncia registrada!/i)).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: /Entendido/i }));
 
-    // Open AdoptionModal -> modality select should be disabled because animal is ADOPCION_DEFINITIVA only
     await user.click(screen.getByRole('button', { name: /Postularme para Adoptar/i }));
     expect(screen.getByLabelText(/Modalidad Solicitada/i)).toBeDisabled();
 
@@ -310,7 +307,6 @@ describe('EditPetPage & MyPublicationsPage integration', () => {
     await waitFor(() => expect(screen.getByText('Milo')).toBeInTheDocument());
     expect(screen.getByText('En Tránsito')).toBeInTheDocument();
 
-    // Only Milo (DISPONIBLE) has a status <select>; Toby (EN_TRANSITO) must not
     const selects = screen.getAllByRole('combobox');
     expect(selects).toHaveLength(1);
 

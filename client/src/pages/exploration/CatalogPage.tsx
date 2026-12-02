@@ -63,7 +63,6 @@ export const CatalogPage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-      {/* Encabezado del Catálogo */}
       <div className="mb-8 space-y-3">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-xs font-semibold uppercase tracking-wider">
           🐾 Catálogo General
@@ -76,7 +75,6 @@ export const CatalogPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Barra de Búsqueda y Filtros Rápidos */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs mb-8 space-y-4">
         <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-3">
           <div className="flex-1">
@@ -114,9 +112,7 @@ export const CatalogPage: React.FC = () => {
           </div>
         </form>
 
-        {/* Filtros rápidos por especie y modalidad */}
         <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100 text-xs">
-          {/* Especies */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-semibold text-slate-400 uppercase tracking-wider mr-1">
               Especie:
@@ -167,7 +163,6 @@ export const CatalogPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Modalidad */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-semibold text-slate-400 uppercase tracking-wider mr-1">
               Modalidad:
@@ -208,7 +203,6 @@ export const CatalogPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Filtros adicionales: tamaño, sexo, edad y provincia */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100 text-xs">
           <label className="flex flex-col gap-1">
             <span className="font-semibold text-slate-400 uppercase tracking-wider">Tamaño</span>
@@ -284,7 +278,6 @@ export const CatalogPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Alerta de Error si la consulta falla */}
       {error && (
         <div className="mb-8">
           <Alert
@@ -297,7 +290,6 @@ export const CatalogPage: React.FC = () => {
         </div>
       )}
 
-      {/* Grilla del Catálogo */}
       <PetCatalog
         animals={animals}
         isLoading={isLoading}

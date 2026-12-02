@@ -24,12 +24,10 @@ export const MainLayout: React.FC = () => {
   const canPublish = Boolean(isInstitution || user?.role === 'PARTICULAR');
   const safeAvatarUrl = toSafeExternalUrl(user?.avatarUrl);
 
-  // Cualquier navegación cierra el menú mobile
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
-  // Precarga en segundo plano del catálogo (datos + fotos) para que "Explorar" abra al instante
   usePrefetchCatalog(location.pathname !== '/explorar');
 
   const handleLogout = () => {
@@ -46,11 +44,9 @@ export const MainLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
-      {/* Navbar Superior */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
-            {/* Logo y Marca */}
             <Link to="/" className="flex items-center gap-2.5 group">
               <div className="w-10 h-10 rounded-xl bg-brand-600 group-hover:bg-brand-700 transition flex items-center justify-center text-white text-xl shadow-sm">
                 🐾
@@ -65,7 +61,6 @@ export const MainLayout: React.FC = () => {
               </div>
             </Link>
 
-            {/* Enlaces de Navegación de Escritorio */}
             <nav className="hidden md:flex items-center gap-1">
               <NavLink to="/" className={navLinkClasses} end>
                 Inicio
@@ -104,7 +99,6 @@ export const MainLayout: React.FC = () => {
               )}
             </nav>
 
-            {/* Zona de Usuario / Botones de Acción */}
             <div className="hidden md:flex items-center gap-3">
               {isAuthenticated ? (
                 <>
@@ -170,7 +164,6 @@ export const MainLayout: React.FC = () => {
               )}
             </div>
 
-            {/* Botón Menú Móvil (hamburguesa) */}
             <div className="flex md:hidden items-center">
               <HamburgerButton
                 buttonRef={hamburgerButtonRef}
@@ -181,7 +174,6 @@ export const MainLayout: React.FC = () => {
           </div>
         </div>
 
-        {/* Panel de Menú Móvil (Drawer Lateral) */}
         <MobileMenu
           isOpen={mobileMenuOpen}
           onClose={closeMobileMenu}
@@ -194,14 +186,12 @@ export const MainLayout: React.FC = () => {
         />
       </header>
 
-      {/* Área de Contenido Principal */}
       <main className="flex-1">
         <Suspense fallback={<PageLoader />}>
           <Outlet />
         </Suspense>
       </main>
 
-      {/* Footer General */}
       <footer className="bg-white border-t border-slate-200 mt-auto py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">

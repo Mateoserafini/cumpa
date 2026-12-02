@@ -1,7 +1,3 @@
-/**
- * Tests de regresión de la auditoría en el frontend: subidas, OAuth, contacto,
- * postulaciones, panel de admin, configuración y sesión.
- */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -91,7 +87,7 @@ describe('Login con Google: nonce anti login-CSRF y token en el fragmento', () =
     expect(nonce).toMatch(/^[a-f0-9]{48}$/);
     expect(url.searchParams.get('nonce')).toBe(nonce);
     expect(url.searchParams.get('role')).toBe('INSTITUCION');
-    expect(buildGoogleAuthUrl()).not.toContain(nonce!); // cada intento genera uno nuevo
+    expect(buildGoogleAuthUrl()).not.toContain(nonce!);
   });
 
   it('consumeOAuthNonce solo acepta el nonce propio y es de un solo uso', () => {

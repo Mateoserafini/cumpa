@@ -39,7 +39,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
     }
   }, [searchParams]);
 
-  // Ruta previa a la que el usuario intentaba acceder o el Home por defecto (protegida contra open redirect)
   const rawFrom = (location.state as { from?: { pathname?: string } })?.from?.pathname;
   const fromLocation =
     rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//') && rawFrom !== '/login'
@@ -103,7 +102,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
       if (onSuccess) {
         onSuccess();
       } else {
-        // Redirige al Home ('/') o a la página que intentó abrir antes del login
         navigate(fromLocation === '/login' ? '/' : fromLocation, { replace: true });
       }
     } catch (err: unknown) {
@@ -125,7 +123,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   return (
     <div className="w-full max-w-md mx-auto">
       <div className="bg-white rounded-2xl shadow-card border border-slate-100 p-8">
-        {/* Cabecera del formulario */}
         <div className="text-center mb-6">
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 mb-3 shadow-inner">
             <span className="text-2xl" role="img" aria-label="Patita Cumpa">🐾</span>
@@ -138,7 +135,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           </p>
         </div>
 
-        {/* Alerta de error visual */}
         {errorMessage && (
           <div className="mb-6 space-y-2">
             <Alert
@@ -149,7 +145,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
               {errorMessage}
             </Alert>
 
-            {/* Ayuda interactiva si el email no está verificado */}
             {isEmailUnverified && (
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-center justify-between">
                 <span>¿No recibiste el correo?</span>
@@ -170,12 +165,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           </div>
         )}
 
-        {/* Botón de autenticación con Google */}
         <div className="mb-6">
           <GoogleAuthButton isLoading={isSubmitting} />
         </div>
 
-        {/* Divisor con texto */}
         <div className="relative my-6 text-center">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-slate-200" />
@@ -185,7 +178,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           </span>
         </div>
 
-        {/* Formulario tradicional */}
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <Input
             id="email"
@@ -254,7 +246,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           </Button>
         </form>
 
-        {/* Footer con enlace a registro */}
         <div className="mt-8 pt-6 border-t border-slate-100 text-center">
           <p className="text-sm text-slate-600">
             ¿Aún no tienes una cuenta?{' '}

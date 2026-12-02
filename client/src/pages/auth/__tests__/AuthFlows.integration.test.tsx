@@ -79,7 +79,6 @@ describe('Auth Flows integration tests', () => {
       );
       expect(authService.resendVerification).toHaveBeenCalledWith('ana@cumpa.org');
 
-      // Second attempt succeeds -> must redirect to safe "/" rather than "//evil.com"
       vi.mocked(authService.login).mockResolvedValueOnce({
         token: 'ok-jwt',
         user: {
@@ -128,19 +127,16 @@ describe('Auth Flows integration tests', () => {
         </MemoryRouter>
       );
 
-      // Step 1: Select Refugio u ONG (INSTITUCION)
       const radios = screen.getAllByRole('radio');
       await user.click(radios[1]);
       await user.click(screen.getByRole('button', { name: /Continuar con Institución/i }));
 
-      // Step 2: Google button carries role=INSTITUCION and the anti-CSRF nonce saved in sessionStorage
       await user.click(screen.getByRole('button', { name: /Registrarse con Google/i }));
       const googleUrl = new URL(window.location.href);
       expect(`${googleUrl.origin}${googleUrl.pathname}`).toBe(`${ENV.API_URL}/auth/google`);
       expect(googleUrl.searchParams.get('role')).toBe('INSTITUCION');
       expect(googleUrl.searchParams.get('nonce')).toBe(sessionStorage.getItem('cumpa_oauth_nonce'));
 
-      // Complete form traditionally
       await user.type(screen.getByLabelText(/Razón Social/i), 'Refugio San Roque');
       await user.type(screen.getByLabelText(/Correo Electrónico/i), 'sanroque@cumpa.org');
       await user.type(screen.getByLabelText(/^Contraseña/i), 'Segura123');

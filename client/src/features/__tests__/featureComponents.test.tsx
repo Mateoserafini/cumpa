@@ -165,7 +165,6 @@ describe('PetForm component', () => {
       </MemoryRouter>
     );
 
-    // Clear optional fields and uncheck specialNeeds
     await user.clear(screen.getByLabelText(/Raza \(Opcional\)/i));
     await user.clear(screen.getByLabelText(/Edad Estimada en Meses/i));
     await user.clear(screen.getByLabelText(/Observaciones de Salud/i));

@@ -5,10 +5,6 @@ import { storage } from '@/utils/storage';
 import { consumeOAuthNonce } from '@/utils/oauth';
 import { Spinner } from '@/components/ui/Spinner';
 
-/**
- * Destino del login con Google. El backend redirige a /oauth-success#token=...&nonce=...
- * El token viaja en el fragmento (#), que el navegador no envía a ningún servidor.
- */
 export const OAuthSuccessPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -23,12 +19,10 @@ export const OAuthSuccessPage: React.FC = () => {
     const token = fragment.get('token')?.trim();
     const nonce = fragment.get('nonce');
 
-    // Borrar el token de la barra de direcciones y del historial de inmediato
     if (typeof window !== 'undefined' && window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
 
-    // Solo se acepta un token si el login lo inició esta pestaña (anti login-CSRF)
     const nonceMatches = consumeOAuthNonce(nonce);
 
     if (token && nonceMatches) {

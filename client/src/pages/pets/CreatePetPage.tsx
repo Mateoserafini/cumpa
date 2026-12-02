@@ -6,7 +6,6 @@ import { ArrowLeft, Info, HeartHandshake } from 'lucide-react';
 export const CreatePetPage: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-      {/* Navegación y Encabezado */}
       <div className="mb-8 space-y-4">
         <Link
           to="/explorar"
@@ -36,7 +35,6 @@ export const CreatePetPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Banner de Consejos */}
       <div className="mb-8 p-4 rounded-2xl bg-amber-50/80 border border-amber-200/80 flex items-start gap-3 text-xs text-amber-900">
         <Info className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
         <div className="leading-relaxed">
@@ -46,7 +44,6 @@ export const CreatePetPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Formulario Principal */}
       <PetForm />
     </div>
   );
