@@ -160,7 +160,7 @@ erDiagram
         datetime deletedAt "TIMESTAMP nullable"
     }
 
-    RateLimitBucket {
+    RateLimitHit {
         string key PK "scope:identifier"
         int count "DEFAULT 0"
         datetime windowStart "TIMESTAMP"
