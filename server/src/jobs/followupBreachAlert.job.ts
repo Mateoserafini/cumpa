@@ -73,6 +73,7 @@ export async function runFollowUpBreachAlertJob(): Promise<FollowUpBreachAlertJo
   const activeFollowUpFilter: Prisma.FollowUpWhereInput = {
     deletedAt: null,
     status: { not: FollowUpStatus.COMPLETADO },
+    animal: { deletedAt: null },
   };
 
   await forEachInBatches(
@@ -188,7 +189,12 @@ export async function runFollowUpBreachAlertJob(): Promise<FollowUpBreachAlertJo
 
   try {
     const expired = await prisma.followUp.findMany({
-      where: { deletedAt: null, status: { in: OPEN_FOLLOWUP_STATUSES }, endDate: { lt: now } },
+      where: {
+        deletedAt: null,
+        status: { in: OPEN_FOLLOWUP_STATUSES },
+        endDate: { lt: now },
+        animal: { deletedAt: null },
+      },
       include: { reports: { select: { status: true } } },
       take: 200,
     });

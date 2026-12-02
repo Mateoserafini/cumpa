@@ -9,13 +9,16 @@ import {
 import { validateRequest } from "../../middlewares/validateRequest.middleware";
 import { authenticateToken } from "../../middlewares/auth.middleware";
 import { requireRoles } from "../../middlewares/roles.middleware";
+import { userActionRateLimit } from "../../middlewares/rateLimiter.middleware";
 import { Role } from "@prisma/client";
 
 const router = Router();
+const createReportRateLimit = userActionRateLimit("admin-report", 20);
 
 router.post(
   "/reports",
   authenticateToken,
+  createReportRateLimit,
   createReportValidation,
   validateRequest,
   adminController.createReport

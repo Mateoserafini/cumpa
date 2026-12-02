@@ -8,6 +8,8 @@ export const verifyInstitutionValidation = [
     .withMessage("El estado debe ser APROBADA o RECHAZADA."),
   body("notes")
     .optional({ checkFalsy: true })
+    .isString()
+    .bail()
     .trim()
     .isLength({ max: 1000 })
     .withMessage("Las notas no pueden superar los 1000 caracteres."),
@@ -24,6 +26,9 @@ export const createReportValidation = [
     .isIn(Object.values(ReportReason))
     .withMessage("El motivo debe ser DATOS_FALSOS, MALTRATO, ESTAFA, SPAM u OTRO."),
   body("description")
+    .isString()
+    .withMessage("Debe detallar el motivo de la denuncia.")
+    .bail()
     .trim()
     .notEmpty()
     .withMessage("Debe detallar el motivo de la denuncia.")
@@ -37,6 +42,9 @@ export const resolveReportValidation = [
     .isIn([ReportReviewStatus.RESUELTO, ReportReviewStatus.DESESTIMADO])
     .withMessage("El dictamen debe ser RESUELTO o DESESTIMADO."),
   body("resolutionNotes")
+    .isString()
+    .withMessage("Debe incluir las notas o fundamentación de resolución.")
+    .bail()
     .trim()
     .notEmpty()
     .withMessage("Debe incluir las notas o fundamentación de resolución.")

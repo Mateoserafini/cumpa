@@ -22,6 +22,7 @@ export class FollowUpsService {
       where: {
         adopterId: userId,
         deletedAt: null,
+        animal: { deletedAt: null },
       },
       orderBy: { createdAt: "desc" },
       include: {
@@ -65,6 +66,7 @@ export class FollowUpsService {
       where: {
         guardianId: userId,
         deletedAt: null,
+        animal: { deletedAt: null },
       },
       orderBy: { createdAt: "desc" },
       include: {
@@ -107,7 +109,7 @@ export class FollowUpsService {
 
   async getFollowUpById(followUpId: string, userId: string, userRole: Role) {
     const followUp = await prisma.followUp.findFirst({
-      where: { id: followUpId, deletedAt: null },
+      where: { id: followUpId, deletedAt: null, animal: { deletedAt: null } },
       include: {
         animal: {
           select: {
@@ -168,7 +170,7 @@ export class FollowUpsService {
     file?: Express.Multer.File
   ) {
     const followUp = await prisma.followUp.findFirst({
-      where: { id: followUpId, deletedAt: null },
+      where: { id: followUpId, deletedAt: null, animal: { deletedAt: null } },
     });
 
     if (!followUp) {

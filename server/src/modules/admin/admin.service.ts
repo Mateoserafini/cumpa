@@ -2,6 +2,7 @@ import prisma from "../../config/prisma";
 import { HttpError } from "../../middlewares/errorHandler.middleware";
 import emailService from "../notifications/email.service";
 import { resolveDocumentUrl } from "../../config/cloudinary.config";
+import { softDeleteAnimalCascade, notifyCancelledApplicants } from "../animals/animals.service";
 import {
   Role,
   VerificationStatus,
@@ -209,7 +210,7 @@ export class AdminService {
       throw new HttpError(400, "La acción DELETE_ANIMAL solo aplica a denuncias sobre publicaciones de animales.");
     }
 
-    await prisma.$transaction(async (tx) => {
+    const deletedAnimalNotice = await prisma.$transaction(async (tx) => {
       const claimed = await tx.report.updateMany({
         where: {
           id: reportId,
@@ -245,22 +246,22 @@ export class AdminService {
         if (!targetAnimal) {
           throw new HttpError(404, "La publicación a eliminar no existe.");
         }
-        await tx.animal.update({
-          where: { id: report.targetId },
-          data: { deletedAt: new Date() },
-        });
-        await tx.adoptionRequest.updateMany({
-          where: {
-            animalId: report.targetId,
-            status: { in: [RequestStatus.PENDIENTE, RequestStatus.EN_REVISION] },
-          },
-          data: {
-            status: RequestStatus.CANCELADA,
-            rejectionReason: "La publicación fue dada de baja por moderación.",
-          },
-        });
+        const applicants = await softDeleteAnimalCascade(
+          tx,
+          report.targetId,
+          "La publicación fue dada de baja por moderación."
+        );
+        return { animalName: targetAnimal.name, applicants };
       }
+      return null;
     });
+
+    if (deletedAnimalNotice) {
+      await notifyCancelledApplicants(
+        deletedAnimalNotice.applicants,
+        deletedAnimalNotice.animalName
+      );
+    }
 
     return {
       message: `Denuncia gestionada exitosamente (${data.status}).`,

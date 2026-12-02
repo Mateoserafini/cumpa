@@ -41,6 +41,78 @@ export interface FilterAnimalsQuery {
   province?: string;
   city?: string;
   search?: string;
+  vaccinated?: string | boolean;
+  dewormed?: string | boolean;
+  castrated?: string | boolean;
+}
+
+export interface CancelledApplicant {
+  email: string;
+  name: string;
+  reason: string;
+}
+
+export async function cancelActiveAnimalApplications(
+  tx: Prisma.TransactionClient,
+  animalId: string,
+  reason: string
+): Promise<CancelledApplicant[]> {
+  const active = await tx.adoptionRequest.findMany({
+    where: { animalId, status: { in: ACTIVE_REQUEST_STATUSES }, deletedAt: null },
+    include: { applicant: { select: { name: true, email: true } } },
+  });
+  if (active.length === 0) return [];
+
+  await tx.adoptionRequest.updateMany({
+    where: { animalId, status: { in: ACTIVE_REQUEST_STATUSES } },
+    data: { status: RequestStatus.CANCELADA, rejectionReason: reason },
+  });
+
+  return active
+    .filter((r) => r.applicant?.email)
+    .map((r) => ({ email: r.applicant.email, name: r.applicant.name, reason }));
+}
+
+export async function notifyCancelledApplicants(
+  applicants: CancelledApplicant[],
+  animalName: string
+): Promise<void> {
+  if (applicants.length === 0) return;
+  await Promise.allSettled(
+    applicants.map((a) =>
+      emailService.sendApplicationStatusChangeNotice(
+        a.email,
+        a.name,
+        animalName,
+        RequestStatus.CANCELADA,
+        a.reason
+      )
+    )
+  );
+}
+
+export async function softDeleteAnimalCascade(
+  tx: Prisma.TransactionClient,
+  animalId: string,
+  cancellationReason: string
+): Promise<CancelledApplicant[]> {
+  const now = new Date();
+  await tx.animal.update({
+    where: { id: animalId },
+    data: { deletedAt: now },
+  });
+  await tx.followUp.updateMany({
+    where: {
+      animalId,
+      deletedAt: null,
+      status: { in: ACTIVE_FOLLOWUP_STATUSES },
+    },
+    data: {
+      deletedAt: now,
+      status: FollowUpStatus.COMPLETADO,
+    },
+  });
+  return cancelActiveAnimalApplications(tx, animalId, cancellationReason);
 }
 
 export interface CreateAnimalDto {
@@ -91,6 +163,9 @@ export class AnimalsService {
     if (query.city) {
       where.city = { contains: query.city, mode: "insensitive" };
     }
+    if (query.vaccinated === "true" || query.vaccinated === true) where.isVaccinated = true;
+    if (query.dewormed === "true" || query.dewormed === true) where.isDewormed = true;
+    if (query.castrated === "true" || query.castrated === true) where.isNeutered = true;
     if (query.search) {
       where.OR = [
         { name: { contains: query.search, mode: "insensitive" } },
@@ -245,7 +320,8 @@ export class AnimalsService {
     }
     const imagesToUpload: Array<{ url: string; publicId: string; isMain: boolean; order: number }> = [];
 
-    if (files && files.length > 0) {
+    let animal;
+    try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         const uploadResult = await uploadToCloudinary(file.buffer, "cumpa/animales", file.originalname);
@@ -256,49 +332,48 @@ export class AnimalsService {
           order: i,
         });
       }
-    }
 
-    let animal;
-    try {
       animal = await prisma.$transaction(async (tx) => {
-      const newAnimal = await tx.animal.create({
-        data: {
-          publisherId,
-          name: data.name,
-          species: data.species,
-          breed: data.breed,
-          sex: data.sex,
-          size: data.size,
-          ageCategory: data.ageCategory,
-          approximateAgeMonths: data.approximateAgeMonths ? Number(data.approximateAgeMonths) : null,
-          description: data.description,
-          healthDetails: data.healthDetails,
-          isNeutered: Boolean(data.isNeutered),
-          isVaccinated: Boolean(data.isVaccinated),
-          isDewormed: Boolean(data.isDewormed),
-          specialNeeds: Boolean(data.specialNeeds),
-          specialNeedsDescription: data.specialNeedsDescription,
-          modality: data.modality,
-          province: data.province,
-          city: data.city,
-          status: AnimalStatus.DISPONIBLE,
-        },
-      });
+        const newAnimal = await tx.animal.create({
+          data: {
+            publisherId,
+            name: data.name,
+            species: data.species,
+            breed: data.breed,
+            sex: data.sex,
+            size: data.size,
+            ageCategory: data.ageCategory,
+            approximateAgeMonths: data.approximateAgeMonths ? Number(data.approximateAgeMonths) : null,
+            description: data.description,
+            healthDetails: data.healthDetails,
+            isNeutered: Boolean(data.isNeutered),
+            isVaccinated: Boolean(data.isVaccinated),
+            isDewormed: Boolean(data.isDewormed),
+            specialNeeds: Boolean(data.specialNeeds),
+            specialNeedsDescription: data.specialNeedsDescription,
+            modality: data.modality,
+            province: data.province,
+            city: data.city,
+            status: AnimalStatus.DISPONIBLE,
+          },
+        });
 
-      await tx.animalImage.createMany({
-        data: imagesToUpload.map((img) => ({
-          animalId: newAnimal.id,
-          url: img.url,
-          publicId: img.publicId,
-          isMain: img.isMain,
-          order: img.order,
-        })),
-      });
+        await tx.animalImage.createMany({
+          data: imagesToUpload.map((img) => ({
+            animalId: newAnimal.id,
+            url: img.url,
+            publicId: img.publicId,
+            isMain: img.isMain,
+            order: img.order,
+          })),
+        });
 
-      return newAnimal;
-    });
+        return newAnimal;
+      });
     } catch (err) {
-      await Promise.allSettled(imagesToUpload.map((img) => deleteFromCloudinary(img.publicId)));
+      if (imagesToUpload.length > 0) {
+        await Promise.allSettled(imagesToUpload.map((img) => deleteFromCloudinary(img.publicId)));
+      }
       throw err;
     }
 
@@ -421,12 +496,12 @@ export class AnimalsService {
       }
 
       if (status === AnimalStatus.PAUSADA || status === AnimalStatus.CANCELADA) {
-        return this.cancelActiveApplications(tx, animalId, "La publicación fue pausada o cancelada por quien la publicó.");
+        return cancelActiveAnimalApplications(tx, animalId, "La publicación fue pausada o cancelada por quien la publicó.");
       }
       return [];
     });
 
-    await this.notifyCancelledApplicants(cancelledApplicants, animal.name);
+    await notifyCancelledApplicants(cancelledApplicants, animal.name);
 
     const updated = await prisma.animal.findFirst({ where: { id: animalId } });
 
@@ -460,52 +535,15 @@ export class AnimalsService {
       );
     }
 
-    const cancelledApplicants = await prisma.$transaction(async (tx) => {
-      await tx.animal.update({
-        where: { id: animalId },
-        data: { deletedAt: new Date() },
-      });
-      return this.cancelActiveApplications(tx, animalId, "La publicación fue dada de baja.");
-    });
+    const cancelledApplicants = await prisma.$transaction((tx) =>
+      softDeleteAnimalCascade(tx, animalId, "La publicación fue dada de baja.")
+    );
 
-    await this.notifyCancelledApplicants(cancelledApplicants, animal.name);
+    await notifyCancelledApplicants(cancelledApplicants, animal.name);
 
     return {
       message: "Publicación eliminada correctamente (baja lógica).",
     };
-  }
-
-  private async cancelActiveApplications(
-    tx: Prisma.TransactionClient,
-    animalId: string,
-    reason: string
-  ): Promise<Array<{ email: string; name: string; reason: string }>> {
-    const active = await tx.adoptionRequest.findMany({
-      where: { animalId, status: { in: ACTIVE_REQUEST_STATUSES }, deletedAt: null },
-      include: { applicant: { select: { name: true, email: true } } },
-    });
-    if (active.length === 0) return [];
-
-    await tx.adoptionRequest.updateMany({
-      where: { animalId, status: { in: ACTIVE_REQUEST_STATUSES } },
-      data: { status: RequestStatus.CANCELADA, rejectionReason: reason },
-    });
-
-    return active
-      .filter((r) => r.applicant?.email)
-      .map((r) => ({ email: r.applicant.email, name: r.applicant.name, reason }));
-  }
-
-  private async notifyCancelledApplicants(
-    applicants: Array<{ email: string; name: string; reason: string }>,
-    animalName: string
-  ): Promise<void> {
-    if (applicants.length === 0) return;
-    await Promise.allSettled(
-      applicants.map((a) =>
-        emailService.sendApplicationStatusChangeNotice(a.email, a.name, animalName, RequestStatus.CANCELADA, a.reason)
-      )
-    );
   }
 }
 

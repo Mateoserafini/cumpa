@@ -1,6 +1,12 @@
 import prisma from "../../config/prisma";
 import { HttpError } from "../../middlewares/errorHandler.middleware";
-import { uploadToCloudinary, resolveDocumentUrl } from "../../config/cloudinary.config";
+import {
+  uploadToCloudinary,
+  deleteFromCloudinary,
+  extractPrivateDocument,
+  resolveDocumentUrl,
+  UploadResult,
+} from "../../config/cloudinary.config";
 import { validateCuit } from "../../utils/cuitValidator";
 import { VerificationStatus, Role } from "@prisma/client";
 
@@ -175,43 +181,61 @@ export class UsersService {
       );
     }
 
-    let documentUrl: string | undefined;
+    let uploadedDocument: UploadResult | undefined;
     if (documentFile) {
-      const uploadRes = await uploadToCloudinary(
+      uploadedDocument = await uploadToCloudinary(
         documentFile.buffer,
         "cumpa/documentos_cuit",
         undefined,
         { private: true }
       );
-      documentUrl = uploadRes.url;
     }
+    const documentUrl = uploadedDocument?.url;
 
     let profile;
-    if (existingProfile) {
-      profile = await prisma.institutionalProfile.update({
-        where: { userId },
-        data: {
-          legalName: data.legalName,
-          cuit: cleanCuit,
-          websiteUrl: data.websiteUrl ?? existingProfile.websiteUrl,
-          instagramUrl: data.instagramUrl ?? existingProfile.instagramUrl,
-          documentUrl: documentUrl ?? existingProfile.documentUrl,
-          verificationStatus: VerificationStatus.PENDIENTE,
-          verificationNotes: null,
-        },
-      });
-    } else {
-      profile = await prisma.institutionalProfile.create({
-        data: {
-          userId,
-          legalName: data.legalName,
-          cuit: cleanCuit,
-          websiteUrl: data.websiteUrl,
-          instagramUrl: data.instagramUrl,
-          documentUrl: documentUrl || null,
-          verificationStatus: VerificationStatus.PENDIENTE,
-        },
-      });
+    try {
+      if (existingProfile) {
+        profile = await prisma.institutionalProfile.update({
+          where: { userId },
+          data: {
+            legalName: data.legalName,
+            cuit: cleanCuit,
+            websiteUrl: data.websiteUrl ?? existingProfile.websiteUrl,
+            instagramUrl: data.instagramUrl ?? existingProfile.instagramUrl,
+            documentUrl: documentUrl ?? existingProfile.documentUrl,
+            verificationStatus: VerificationStatus.PENDIENTE,
+            verificationNotes: null,
+          },
+        });
+      } else {
+        profile = await prisma.institutionalProfile.create({
+          data: {
+            userId,
+            legalName: data.legalName,
+            cuit: cleanCuit,
+            websiteUrl: data.websiteUrl,
+            instagramUrl: data.instagramUrl,
+            documentUrl: documentUrl || null,
+            verificationStatus: VerificationStatus.PENDIENTE,
+          },
+        });
+      }
+    } catch (err) {
+      if (uploadedDocument) {
+        await deleteFromCloudinary(uploadedDocument.publicId, { private: true }).catch(() => {});
+      }
+      throw err;
+    }
+
+    if (
+      uploadedDocument &&
+      existingProfile?.documentUrl &&
+      existingProfile.documentUrl !== uploadedDocument.url
+    ) {
+      const previousDoc = extractPrivateDocument(existingProfile.documentUrl);
+      if (previousDoc) {
+        await deleteFromCloudinary(previousDoc.publicId, { private: true }).catch(() => {});
+      }
     }
 
     return {

@@ -35,6 +35,7 @@ export async function runFollowUpReminderJob(): Promise<FollowUpReminderJobResul
           deletedAt: null,
           status: { not: FollowUpStatus.COMPLETADO },
           adopter: { deletedAt: null },
+          animal: { deletedAt: null },
         },
       },
       take: JOB_BATCH_SIZE,
