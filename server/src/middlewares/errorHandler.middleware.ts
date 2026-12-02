@@ -13,6 +13,13 @@ export class HttpError extends Error {
   }
 }
 
+const PRISMA_INTERNAL_ERROR_NAMES = new Set([
+  "PrismaClientKnownRequestError",
+  "PrismaClientUnknownRequestError",
+  "PrismaClientRustPanicError",
+  "PrismaClientValidationError",
+]);
+
 export function errorHandler(
   err: any,
   _req: Request,
@@ -65,6 +72,16 @@ export function errorHandler(
   }
 
   console.error("❌ Error no controlado en el servidor:", err);
+
+  if (err?.name === "PrismaClientInitializationError") {
+    res.status(500).json({ message: "Error de conexión o configuración de la base de datos." });
+    return;
+  }
+
+  if (err?.name && PRISMA_INTERNAL_ERROR_NAMES.has(err.name)) {
+    res.status(500).json({ message: "Error interno al procesar los datos." });
+    return;
+  }
 
   const message =
     process.env.NODE_ENV === "production"
