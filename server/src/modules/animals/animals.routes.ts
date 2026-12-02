@@ -11,8 +11,10 @@ import { validateRequest } from "../../middlewares/validateRequest.middleware";
 import { authenticateToken, optionalAuthenticate } from "../../middlewares/auth.middleware";
 import { requireVerifiedPublisher } from "../../middlewares/roles.middleware";
 import { uploadImages, verifyFileSignatures, MAX_ANIMAL_IMAGES } from "../../config/cloudinary.config";
+import { userActionRateLimit } from "../../middlewares/rateLimiter.middleware";
 
 const router = Router();
+const createAnimalRateLimit = userActionRateLimit("animal-create", 20);
 
 router.get("/", getAnimalsValidation, validateRequest, animalsController.getAnimals);
 
@@ -30,6 +32,7 @@ router.post(
   "/",
   authenticateToken,
   requireVerifiedPublisher,
+  createAnimalRateLimit,
   uploadImages.array("images", MAX_ANIMAL_IMAGES),
   verifyFileSignatures("image"),
   createAnimalValidation,

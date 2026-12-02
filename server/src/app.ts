@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import passport from "passport";
 import { configurePassport } from "./config/passport.config";
+import { getJwtSecret } from "./config/jwt";
 import { errorHandler } from "./middlewares/errorHandler.middleware";
 import { getAllowedOrigins } from "./utils/frontendUrl";
 import { HttpError } from "./middlewares/errorHandler.middleware";
@@ -43,6 +44,32 @@ app.use(
 app.use(express.json({ limit: "100kb" }));
 app.use(express.urlencoded({ extended: false, limit: "100kb" }));
 
+export function validateProductionEnv(): void {
+  if (process.env.NODE_ENV !== "production") return;
+
+  getJwtSecret();
+
+  if (!process.env.FRONTEND_URL || process.env.FRONTEND_URL.trim().length === 0) {
+    throw new Error("FRONTEND_URL debe estar configurada en producción.");
+  }
+
+  const googleClientId = process.env.GOOGLE_CLIENT_ID;
+  const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const googleEnabled = Boolean(
+    googleClientId &&
+      googleClientSecret &&
+      !googleClientId.includes("tu_google") &&
+      googleClientId.trim().length > 0 &&
+      googleClientSecret.trim().length > 0
+  );
+  if (googleEnabled && (!process.env.GOOGLE_CALLBACK_URL || process.env.GOOGLE_CALLBACK_URL.trim().length === 0)) {
+    throw new Error(
+      "GOOGLE_CALLBACK_URL debe estar configurada en producción cuando Google OAuth está habilitado."
+    );
+  }
+}
+
+validateProductionEnv();
 configurePassport();
 app.use(passport.initialize());
 

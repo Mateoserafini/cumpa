@@ -33,7 +33,12 @@ export class RateLimitStore {
     return record.count >= rule.limit;
   }
 
-  async hit(key: string, rule: RateLimitRule, now: number = Date.now()): Promise<number> {
+  async hit(
+    key: string,
+    rule: RateLimitRule,
+    now: number = Date.now(),
+    blockOnExceed: boolean = false
+  ): Promise<number> {
     const record = await this.read(key);
     const nowDate = new Date(now);
 
@@ -51,7 +56,8 @@ export class RateLimitStore {
       });
     }
 
-    if (updated.count >= rule.limit && !updated.blockedUntil) {
+    const shouldBlock = blockOnExceed ? updated.count > rule.limit : updated.count >= rule.limit;
+    if (shouldBlock && !updated.blockedUntil) {
       await prisma.rateLimitHit.update({
         where: { key },
         data: { blockedUntil: new Date(now + rule.windowMs) },
@@ -196,7 +202,7 @@ export function requestRateLimit(options: RequestRateLimitOptions) {
       const identifiers = options.keys(req).filter((k): k is string => Boolean(k));
       for (const identifier of identifiers) {
         const key = `${options.bucket}:${identifier}`;
-        const count = await rateLimitStore.hit(key, options);
+        const count = await rateLimitStore.hit(key, options, Date.now(), true);
         if (count > options.limit) {
           res.setHeader("Retry-After", Math.ceil(options.windowMs / 1000).toString());
           return next(new HttpError(429, options.message || DEFAULT_TOO_MANY_MESSAGE));
@@ -242,3 +248,12 @@ export const applicationRateLimit = requestRateLimit({
   windowMs: HOUR,
   keys: (req) => [req.user ? `user:${req.user.id}` : `ip:${getClientIp(req)}`],
 });
+
+export function userActionRateLimit(bucket: string, limit: number = 20) {
+  return requestRateLimit({
+    bucket,
+    limit,
+    windowMs: HOUR,
+    keys: (req) => [req.user ? `user:${req.user.id}` : `ip:${getClientIp(req)}`],
+  });
+}

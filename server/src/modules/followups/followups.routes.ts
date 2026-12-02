@@ -8,8 +8,10 @@ import {
 import { validateRequest } from "../../middlewares/validateRequest.middleware";
 import { authenticateToken } from "../../middlewares/auth.middleware";
 import { uploadImages, verifyFileSignatures } from "../../config/cloudinary.config";
+import { userActionRateLimit } from "../../middlewares/rateLimiter.middleware";
 
 const router = Router();
+const followUpReportRateLimit = userActionRateLimit("followup-report", 20);
 
 router.get("/as-adopter", authenticateToken, followUpsController.getAsAdopter);
 
@@ -26,6 +28,7 @@ router.get(
 router.post(
   "/:followUpId/report/:monthNumber",
   authenticateToken,
+  followUpReportRateLimit,
   uploadImages.single("image"),
   verifyFileSignatures("image"),
   submitReportValidation,

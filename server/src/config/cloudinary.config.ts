@@ -119,6 +119,16 @@ export interface UploadOptions {
 
 const PRIVATE_DOCUMENT_PREFIX = "cld-auth:";
 
+export function extractPrivateDocument(
+  stored: string | null | undefined
+): { resourceType: string; format: string; publicId: string } | null {
+  if (!stored || !stored.startsWith(PRIVATE_DOCUMENT_PREFIX)) return null;
+  const [resourceType, format, ...rest] = stored.slice(PRIVATE_DOCUMENT_PREFIX.length).split(":");
+  const publicId = rest.join(":");
+  if (!resourceType || !format || !publicId) return null;
+  return { resourceType, format, publicId };
+}
+
 export async function uploadToCloudinary(
   fileBuffer: Buffer,
   folder: string = "cumpa",
@@ -128,6 +138,9 @@ export async function uploadToCloudinary(
   const randomId = crypto.randomUUID();
 
   if (!isConfigured) {
+    if (process.env.NODE_ENV === "production") {
+      throw new HttpError(503, "Servicio de almacenamiento no configurado.");
+    }
     if (options.private) {
       return { url: `${PRIVATE_DOCUMENT_PREFIX}image:pdf:${folder}/mock_${randomId}`, publicId: `${folder}/mock_${randomId}` };
     }
@@ -187,16 +200,18 @@ export function resolveDocumentUrl(stored: string | null | undefined): string | 
   if (!stored) return null;
   if (!stored.startsWith(PRIVATE_DOCUMENT_PREFIX)) return stored;
 
-  const [resourceType, format, ...rest] = stored.slice(PRIVATE_DOCUMENT_PREFIX.length).split(":");
-  const publicId = rest.join(":");
-  if (!resourceType || !format || !publicId) return null;
+  const parsed = extractPrivateDocument(stored);
+  if (!parsed) return null;
 
   if (!isConfigured) {
-    return `https://example.com/documento-privado/${encodeURIComponent(publicId)}.${format}`;
+    if (process.env.NODE_ENV === "production") {
+      throw new HttpError(503, "Servicio de almacenamiento no configurado.");
+    }
+    return `https://example.com/documento-privado/${encodeURIComponent(parsed.publicId)}.${parsed.format}`;
   }
 
-  return cloudinary.utils.private_download_url(publicId, format, {
-    resource_type: resourceType,
+  return cloudinary.utils.private_download_url(parsed.publicId, parsed.format, {
+    resource_type: parsed.resourceType,
     type: "authenticated",
     expires_at: Math.floor(Date.now() / 1000) + PRIVATE_DOCUMENT_URL_TTL_SECONDS,
   });
