@@ -61,7 +61,7 @@ describe("Auth Integration Tests (/api/auth)", () => {
         .post("/api/auth/register")
         .send({
           email: "email-invalido",
-          password: "123", // Muy corta
+          password: "123",
         });
 
       expect(response.status).toBe(400);
@@ -190,7 +190,7 @@ describe("Auth Integration Tests (/api/auth)", () => {
         email: "reseteador@cumpa.org",
         isEmailVerified: true,
         resetPasswordToken: resetToken,
-        resetPasswordExpires: new Date(Date.now() + 3600000), // 1 hora a futuro
+        resetPasswordExpires: new Date(Date.now() + 3600000),
       });
 
       const resetRes = await request(app)
@@ -218,7 +218,7 @@ describe("Auth Integration Tests (/api/auth)", () => {
       const response = await request(app)
         .post("/api/auth/reset-password")
         .send({
-          token: makeOneTimeToken(), // formato válido pero inexistente
+          token: makeOneTimeToken(),
           newPassword: "Password123!",
         });
 

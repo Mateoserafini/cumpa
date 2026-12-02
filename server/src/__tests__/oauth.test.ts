@@ -96,7 +96,7 @@ describe("Google OAuth — Unit & Integration Tests (state/roles & security)", (
 
     it("[Edge] vincula cuenta Gmail registrada tradicionalmente con normalizeEmail (sin puntos) sin crear duplicado", async () => {
       const existing = await seedUser({
-        email: "mariaperez@gmail.com", // como lo normaliza express-validator normalizeEmail()
+        email: "mariaperez@gmail.com",
         role: Role.PARTICULAR,
         googleId: null,
       });

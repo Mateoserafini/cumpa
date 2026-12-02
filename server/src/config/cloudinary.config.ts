@@ -142,7 +142,7 @@ export async function uploadToCloudinary(
       {
         folder,
         public_id: randomId,
-        resource_type: "image", // Cloudinary trata los PDF como recursos de tipo imagen
+        resource_type: "image",
         type: options.private ? "authenticated" : "upload",
         allowed_formats: options.private ? ["jpg", "jpeg", "png", "webp", "pdf"] : ["jpg", "jpeg", "png", "webp"],
       },

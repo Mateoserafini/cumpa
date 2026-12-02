@@ -41,7 +41,7 @@ export class EmailService {
       this.transporter = nodemailer.createTransport({
         host,
         port,
-        secure: port === 465, // true para 465 (SSL/TLS), false para otros puertos como 587 (STARTTLS)
+        secure: port === 465,
         pool: true,
         maxConnections: 2,
         auth: {

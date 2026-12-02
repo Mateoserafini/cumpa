@@ -7,7 +7,6 @@ import { db } from "./mockDb";
 
 describe("Users & Profiles Integration Tests (/api/users)", () => {
   beforeEach(() => {
-    // db is automatically reset in setup.ts
   });
 
   describe("GET /api/users/profile", () => {
@@ -71,7 +70,7 @@ describe("Users & Profiles Integration Tests (/api/users)", () => {
         .put("/api/users/profile")
         .set("Authorization", `Bearer ${token}`)
         .send({
-          name: "A", // Menos de 2 caracteres
+          name: "A",
         });
 
       expect(res.status).toBe(400);
