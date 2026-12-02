@@ -145,6 +145,7 @@ export const PetDetailPage: React.FC = () => {
       {/* Hero Principal con Visor de Fotos */}
       <PetDetailHero
         animal={animal}
+        canApply={user?.id !== animal.publisher.id}
         onApplyClick={() => setIsModalOpen(true)}
       />
 

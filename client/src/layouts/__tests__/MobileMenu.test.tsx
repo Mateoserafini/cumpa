@@ -95,10 +95,24 @@ describe('MobileMenu', () => {
     }
     expect(within(nav).queryByRole('link', { name: /Panel Administrador/ })).not.toBeInTheDocument();
     expect(within(nav).getByText('Ana Pérez')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Menú de navegación' })).toHaveAttribute('aria-modal', 'true');
 
     await userEvent.click(within(nav).getByRole('button', { name: /Cerrar Sesión/ }));
     expect(onClose).toHaveBeenCalled();
     expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it('muestra el avatar del usuario en la tarjeta del drawer cuando avatarUrl es seguro y cierra con el botón X', async () => {
+    const { onClose } = renderMenu({
+      isAuthenticated: true,
+      user: { ...particular, avatarUrl: 'https://cdn.example.com/avatar.jpg' },
+    });
+
+    const avatar = screen.getByRole('img', { name: 'Ana Pérez' });
+    expect(avatar).toHaveAttribute('src', 'https://cdn.example.com/avatar.jpg');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar menú lateral' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('administrador: muestra el acceso al panel', () => {

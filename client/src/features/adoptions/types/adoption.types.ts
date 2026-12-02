@@ -41,6 +41,11 @@ export interface AdoptionRequestItem {
     species: AnimalSpecies;
     mainImage?: string | null;
     status: string;
+    publisher?: {
+      id: string;
+      name: string;
+      role: string;
+    };
   };
   applicant?: {
     id: string;

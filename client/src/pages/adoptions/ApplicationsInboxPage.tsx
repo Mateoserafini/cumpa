@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adoptionService } from '@/features/adoptions/services/adoptionService';
-import { petService } from '@/features/pets/services/petService';
 import { Spinner } from '@/components/ui/Spinner';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/feedback/Alert';
@@ -30,42 +29,22 @@ export const ApplicationsInboxPage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const [sent, myPublications] = await Promise.all([
+      const [sentResult, receivedResult] = await Promise.allSettled([
         adoptionService.getMyApplications(),
-        petService.getMyPublications(),
+        adoptionService.getReceived(),
       ]);
 
-      setSentApplications(sent);
+      if (sentResult.status === 'fulfilled') {
+        setSentApplications(sentResult.value);
+      }
+      if (receivedResult.status === 'fulfilled') {
+        setReceivedApplications(receivedResult.value);
+      }
 
-      if (myPublications.length > 0) {
-        // allSettled: si falla la consulta de una publicación, se muestran igual las demás
-        const settled = await Promise.allSettled(
-          myPublications.map(async (animal) => {
-            const apps = await adoptionService.getApplicationsByAnimal(animal.id);
-            const mainImage =
-              animal.images.find((img) => img.isMain)?.url || animal.images[0]?.url || null;
-            return apps.map((app) => ({
-              ...app,
-              animal: app.animal ?? {
-                id: animal.id,
-                name: animal.name,
-                species: animal.species,
-                mainImage,
-                status: animal.status,
-              },
-            }));
-          })
-        );
-        const perAnimalLists = settled.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
-        if (perAnimalLists.length < settled.length) {
-          setError('Algunas postulaciones recibidas no se pudieron cargar. Actualice la página para reintentar.');
-        }
-        const merged = perAnimalLists
-          .flat()
-          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        setReceivedApplications(merged);
-      } else {
-        setReceivedApplications([]);
+      if (sentResult.status === 'rejected' && receivedResult.status === 'rejected') {
+        throw sentResult.reason;
+      } else if (sentResult.status === 'rejected' || receivedResult.status === 'rejected') {
+        setError('Algunas postulaciones no se pudieron cargar. Actualice la página para reintentar.');
       }
     } catch (err: unknown) {
       const apiError = err as Error;
@@ -83,7 +62,8 @@ export const ApplicationsInboxPage: React.FC = () => {
 
   const handleUpdateStatus = async (
     id: string,
-    status: 'APROBADA' | 'RECHAZADA'
+    status: 'APROBADA' | 'RECHAZADA',
+    appType?: 'ADOPCION_DEFINITIVA' | 'TRANSITO_TEMPORARIO'
   ) => {
     let rejectionReason: string | undefined;
     if (status === 'APROBADA') {
@@ -112,7 +92,9 @@ export const ApplicationsInboxPage: React.FC = () => {
       }
       setActionSuccess(
         status === 'APROBADA'
-          ? '¡Postulación aprobada! El animal pasó a estado Adoptado y se inició el seguimiento de 6 meses.'
+          ? appType === 'TRANSITO_TEMPORARIO'
+            ? '¡Postulación aprobada! El animal pasó a estado En Tránsito y se inició el seguimiento.'
+            : '¡Postulación aprobada! El animal pasó a estado Adoptado y se inició el seguimiento de 6 meses.'
           : 'La postulación ha sido desestimada.'
       );
       void fetchApplications();
@@ -257,6 +239,10 @@ export const ApplicationsInboxPage: React.FC = () => {
                         ? 'bg-emerald-100 text-emerald-800'
                         : isRejected
                         ? 'bg-rose-100 text-rose-800'
+                        : app.status === 'CANCELADA'
+                        ? 'bg-slate-100 text-slate-600'
+                        : app.status === 'EN_REVISION'
+                        ? 'bg-blue-100 text-blue-800'
                         : 'bg-amber-100 text-amber-800'
                     }`}
                   >
@@ -267,13 +253,27 @@ export const ApplicationsInboxPage: React.FC = () => {
                 {/* Detalles de la postulación */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-                    <span className="text-slate-400 block font-semibold">Contacto del Postulante</span>
-                    <span className="font-bold text-slate-800 text-sm block">
-                      {app.applicant?.name || 'Adoptante'}
-                    </span>
-                    <span className="text-slate-600 flex items-center gap-1.5 pt-1">
-                      <Phone className="w-3.5 h-3.5 text-slate-400" /> {app.phone}
-                    </span>
+                    {activeTab === 'SENT' ? (
+                      <>
+                        <span className="text-slate-400 block font-semibold">Publicador / Rescatista</span>
+                        <span className="font-bold text-slate-800 text-sm block">
+                          {app.animal?.publisher?.name || 'Rescatista Cumpa'}
+                        </span>
+                        <span className="text-slate-600 flex items-center gap-1.5 pt-1">
+                          <Phone className="w-3.5 h-3.5 text-slate-400" /> Tu tel. declarado: {app.phone}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-slate-400 block font-semibold">Contacto del Postulante</span>
+                        <span className="font-bold text-slate-800 text-sm block">
+                          {app.applicant?.name || 'Adoptante'}
+                        </span>
+                        <span className="text-slate-600 flex items-center gap-1.5 pt-1">
+                          <Phone className="w-3.5 h-3.5 text-slate-400" /> {app.phone}
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
@@ -300,6 +300,15 @@ export const ApplicationsInboxPage: React.FC = () => {
                   </div>
                 </div>
 
+                {app.rejectionReason && (isRejected || app.status === 'CANCELADA') && (
+                  <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-100 text-xs text-rose-900">
+                    <span className="font-semibold block mb-0.5">
+                      {isRejected ? 'Motivo del rechazo:' : 'Motivo de cancelación:'}
+                    </span>
+                    <p>{app.rejectionReason}</p>
+                  </div>
+                )}
+
                 {/* Acciones para el Publicador solo en postulaciones recibidas pendientes */}
                 {activeTab === 'RECEIVED' &&
                   (isPending || app.status === 'EN_REVISION') && (
@@ -307,7 +316,7 @@ export const ApplicationsInboxPage: React.FC = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => handleUpdateStatus(app.id, 'RECHAZADA')}
+                      onClick={() => handleUpdateStatus(app.id, 'RECHAZADA', app.type)}
                       disabled={processingId === app.id}
                       leftIcon={<XCircle className="w-4 h-4 text-rose-600" />}
                     >
@@ -316,7 +325,7 @@ export const ApplicationsInboxPage: React.FC = () => {
                     <Button
                       variant="primary"
                       size="sm"
-                      onClick={() => handleUpdateStatus(app.id, 'APROBADA')}
+                      onClick={() => handleUpdateStatus(app.id, 'APROBADA', app.type)}
                       disabled={processingId === app.id}
                       isLoading={processingId === app.id}
                       leftIcon={<CheckCircle className="w-4 h-4 text-white" />}

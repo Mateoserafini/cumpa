@@ -239,15 +239,17 @@ export const MyPublicationsPage: React.FC = () => {
                         </Link>
                       )}
 
-                      <button
-                        type="button"
-                        disabled={processingId === animal.id}
-                        onClick={() => handleDelete(animal.id, animal.name)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 transition rounded-lg hover:bg-rose-50"
-                        title="Eliminar publicación"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {animal.status !== 'ADOPTADO' && animal.status !== 'EN_TRANSITO' && (
+                        <button
+                          type="button"
+                          disabled={processingId === animal.id}
+                          onClick={() => handleDelete(animal.id, animal.name)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 transition rounded-lg hover:bg-rose-50"
+                          title="Eliminar publicación"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
 

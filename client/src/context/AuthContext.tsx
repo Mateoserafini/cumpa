@@ -58,8 +58,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setUser(currentUser);
       setToken(currentToken);
     } catch (error) {
-      console.warn('Sesión no válida o expirada:', error);
-      logout();
+      const status = (error as { status?: number })?.status;
+      if (status === 401) {
+        console.warn('Sesión no válida o expirada:', error);
+        logout();
+      } else {
+        console.warn('Error transitorio al validar la sesión (se conserva el token):', error);
+      }
     } finally {
       setIsLoading(false);
     }

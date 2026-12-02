@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import { TrackingTimeline } from '@/features/tracking/components/TrackingTimeline';
 import { Spinner } from '@/components/ui/Spinner';
@@ -10,7 +10,10 @@ import type { FollowUpItem } from '@/features/tracking/types/tracking.types';
 
 export const TrackingPage: React.FC = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'GUARDIAN' | 'ADOPTER'>('GUARDIAN');
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<'GUARDIAN' | 'ADOPTER'>(() =>
+    searchParams.get('tab')?.toLowerCase() === 'adopter' ? 'ADOPTER' : 'GUARDIAN'
+  );
   const [followUps, setFollowUps] = useState<FollowUpItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);

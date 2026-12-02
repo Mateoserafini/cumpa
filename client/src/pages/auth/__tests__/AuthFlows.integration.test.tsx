@@ -192,9 +192,10 @@ describe('Auth Flows integration tests', () => {
       expect(storage.getToken()).toBe('valid-oauth-jwt');
     });
 
-    it('redirects to /login?error=oauth_failed when token is invalid and refreshUser clears it', async () => {
+    it('redirects to /login?error=oauth_failed when token is invalid (401) and refreshUser clears it', async () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      vi.mocked(authService.getMe).mockRejectedValueOnce(new Error('Token inválido'));
+      const unauthorizedErr = Object.assign(new Error('Token inválido'), { status: 401 });
+      vi.mocked(authService.getMe).mockRejectedValueOnce(unauthorizedErr);
       sessionStorage.setItem('cumpa_oauth_nonce', 'nonce-ok-123456789');
 
       render(
@@ -211,6 +212,27 @@ describe('Auth Flows integration tests', () => {
 
       await waitFor(() => expect(screen.getByText('Login OAuth Error')).toBeInTheDocument());
       expect(storage.getToken()).toBeNull();
+      warnSpy.mockRestore();
+    });
+
+    it('preserves stored token when refreshUser fails with a transient 500 error', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      storage.setToken('existing-valid-jwt');
+      const serverErr = Object.assign(new Error('Error temporal'), { status: 500 });
+      vi.mocked(authService.getMe).mockRejectedValueOnce(serverErr);
+
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/" element={<div>Home</div>} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => expect(authService.getMe).toHaveBeenCalled());
+      expect(storage.getToken()).toBe('existing-valid-jwt');
       warnSpy.mockRestore();
     });
   });

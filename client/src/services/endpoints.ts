@@ -36,6 +36,7 @@ export const ENDPOINTS = {
   CONTACTS: {
     APPLY: '/contacts/apply',
     MY_APPLICATIONS: '/contacts/my-applications',
+    RECEIVED: '/contacts/received',
     BY_ANIMAL: (animalId: string) => `/contacts/animal/${animalId}`,
     UPDATE_STATUS: (id: string) => `/contacts/${id}/status`,
   },

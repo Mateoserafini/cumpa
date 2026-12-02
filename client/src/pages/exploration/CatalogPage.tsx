@@ -5,7 +5,13 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/feedback/Alert';
 import { Search, RotateCcw } from 'lucide-react';
-import type { AnimalSpecies, AnimalModality } from '@/features/exploration/types/exploration.types';
+import type {
+  AnimalSpecies,
+  AnimalModality,
+  AnimalSize,
+  AnimalSex,
+  AnimalAgeCategory,
+} from '@/features/exploration/types/exploration.types';
 
 export const CatalogPage: React.FC = () => {
   const {
@@ -21,10 +27,24 @@ export const CatalogPage: React.FC = () => {
   } = usePetSearch({ autoFetch: true });
 
   const [searchTerm, setSearchTerm] = useState(filters.search || '');
+  const [provinceTerm, setProvinceTerm] = useState(filters.province || '');
+
+  const hasActiveFilters = Boolean(
+    filters.species ||
+      filters.modality ||
+      filters.search ||
+      filters.size ||
+      filters.sex ||
+      filters.ageCategory ||
+      filters.province
+  );
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    updateFilters({ search: searchTerm.trim() || undefined });
+    updateFilters({
+      search: searchTerm.trim() || undefined,
+      province: provinceTerm.trim() || undefined,
+    });
   };
 
   const handleSpeciesChange = (species?: AnimalSpecies) => {
@@ -37,6 +57,7 @@ export const CatalogPage: React.FC = () => {
 
   const handleReset = () => {
     setSearchTerm('');
+    setProvinceTerm('');
     clearFilters();
   };
 
@@ -78,7 +99,7 @@ export const CatalogPage: React.FC = () => {
             >
               Buscar
             </Button>
-            {(filters.species || filters.modality || filters.search) && (
+            {hasActiveFilters && (
               <Button
                 type="button"
                 variant="outline"
@@ -185,6 +206,81 @@ export const CatalogPage: React.FC = () => {
               Hogar de Tránsito
             </button>
           </div>
+        </div>
+
+        {/* Filtros adicionales: tamaño, sexo, edad y provincia */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100 text-xs">
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-slate-400 uppercase tracking-wider">Tamaño</span>
+            <select
+              aria-label="Filtrar por tamaño"
+              value={filters.size || ''}
+              onChange={(e) =>
+                updateFilters({ size: (e.target.value as AnimalSize) || undefined })
+              }
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
+            >
+              <option value="">Todos</option>
+              <option value="CHICO">Chico</option>
+              <option value="MEDIANO">Mediano</option>
+              <option value="GRANDE">Grande</option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-slate-400 uppercase tracking-wider">Sexo</span>
+            <select
+              aria-label="Filtrar por sexo"
+              value={filters.sex || ''}
+              onChange={(e) =>
+                updateFilters({ sex: (e.target.value as AnimalSex) || undefined })
+              }
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
+            >
+              <option value="">Todos</option>
+              <option value="MACHO">Macho</option>
+              <option value="HEMBRA">Hembra</option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-slate-400 uppercase tracking-wider">Edad</span>
+            <select
+              aria-label="Filtrar por edad"
+              value={filters.ageCategory || ''}
+              onChange={(e) =>
+                updateFilters({
+                  ageCategory: (e.target.value as AnimalAgeCategory) || undefined,
+                })
+              }
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
+            >
+              <option value="">Todas</option>
+              <option value="CACHORRO">Cachorro</option>
+              <option value="JOVEN">Joven</option>
+              <option value="ADULTO">Adulto</option>
+              <option value="SENIOR">Senior</option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-slate-400 uppercase tracking-wider">Provincia</span>
+            <input
+              type="text"
+              aria-label="Filtrar por provincia"
+              placeholder="Ej: Buenos Aires, Córdoba..."
+              value={provinceTerm}
+              onChange={(e) => setProvinceTerm(e.target.value)}
+              onBlur={() => updateFilters({ province: provinceTerm.trim() || undefined })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  updateFilters({ province: provinceTerm.trim() || undefined });
+                }
+              }}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
+            />
+          </label>
         </div>
       </div>
 
