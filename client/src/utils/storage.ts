@@ -47,7 +47,6 @@ export const storage = {
     try {
       localStorage.removeItem(key);
     } catch {
-      // Ignore
     }
   },
 };

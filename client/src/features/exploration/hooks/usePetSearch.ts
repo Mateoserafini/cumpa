@@ -111,7 +111,7 @@ export const usePetSearch = (options: UsePetSearchOptions = {}) => {
       const merged: PetQueryParams = {
         ...filters,
         ...newFilters,
-        page: 1, // Reiniciar a la primera página al aplicar nuevos filtros
+        page: 1,
       };
       setFiltersState(merged);
       void fetchAnimals(merged, true);
