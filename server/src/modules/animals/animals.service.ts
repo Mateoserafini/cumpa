@@ -84,7 +84,12 @@ export class AnimalsService {
     if (query.sex) where.sex = query.sex;
     if (query.size) where.size = query.size;
     if (query.ageCategory) where.ageCategory = query.ageCategory;
-    if (query.modality) where.modality = query.modality;
+    if (query.modality) {
+      where.modality =
+        query.modality === Modality.AMBAS
+          ? Modality.AMBAS
+          : { in: [query.modality, Modality.AMBAS] };
+    }
     if (query.province) {
       where.province = { contains: query.province, mode: "insensitive" };
     }
@@ -183,7 +188,6 @@ export class AnimalsService {
             institutionalProfile: {
               select: {
                 legalName: true,
-                cuit: true,
                 verificationStatus: true,
                 websiteUrl: true,
                 instagramUrl: true,

@@ -61,21 +61,22 @@ export async function resolveGoogleOAuthUser(
     localPart && (domain === "gmail.com" || domain === "googlemail.com")
       ? `${localPart.split("+")[0].replace(/\./g, "")}@gmail.com`
       : null;
+  const normalizedStorageEmail = gmailCanonicalEmail ?? email;
 
-  const lookupConditions: Array<{ googleId?: string; email?: string }> = [
-    { googleId: profile.id },
-    { email },
-  ];
-  if (gmailCanonicalEmail && gmailCanonicalEmail !== email) {
-    lookupConditions.push({ email: gmailCanonicalEmail });
-  }
-
-  // Buscar por googleId o email (incluyendo variante canónica de Gmail y registros dados de baja)
+  // Priorizar búsqueda por googleId para evitar que un alias borrado bloquee la cuenta activa
   let user = await prisma.user.findFirst({
-    where: {
-      OR: lookupConditions,
-    },
+    where: { googleId: profile.id },
   });
+
+  if (!user) {
+    const emailConditions: Array<{ email: string }> = [{ email }];
+    if (gmailCanonicalEmail && gmailCanonicalEmail !== email) {
+      emailConditions.push({ email: gmailCanonicalEmail });
+    }
+    user = await prisma.user.findFirst({
+      where: { OR: emailConditions },
+    });
+  }
 
   if (user && user.deletedAt !== null) {
     // Cuenta dada de baja / suspendida: denegar acceso OAuth limpiamente
@@ -88,7 +89,7 @@ export async function resolveGoogleOAuthUser(
 
     user = await prisma.user.create({
       data: {
-        email,
+        email: normalizedStorageEmail,
         name: profile.displayName || "Usuario Google",
         googleId: profile.id,
         avatarUrl: profile.photos?.[0]?.value,

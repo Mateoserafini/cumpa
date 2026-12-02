@@ -183,6 +183,58 @@ export class ContactsService {
   }
 
   /**
+   * Bandeja consolidada de postulaciones recibidas en todas las publicaciones del usuario
+   */
+  async getReceivedApplications(publisherId: string) {
+    const applications = await prisma.adoptionRequest.findMany({
+      where: {
+        deletedAt: null,
+        animal: {
+          publisherId,
+          deletedAt: null,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      include: {
+        applicant: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            province: true,
+            city: true,
+            avatarUrl: true,
+            createdAt: true,
+          },
+        },
+        animal: {
+          select: {
+            id: true,
+            name: true,
+            species: true,
+            status: true,
+            province: true,
+            city: true,
+            images: {
+              where: { isMain: true },
+              select: { url: true },
+              take: 1,
+            },
+          },
+        },
+      },
+    });
+
+    return applications.map((app) => ({
+      ...app,
+      animal: {
+        ...app.animal,
+        mainImage: app.animal.images[0]?.url || null,
+      },
+    }));
+  }
+
+  /**
    * Historial de postulaciones emitidas por el usuario en sesión
    */
   async getMyApplications(applicantId: string) {

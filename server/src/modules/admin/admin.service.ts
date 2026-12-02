@@ -130,6 +130,9 @@ export class AdminService {
     if (data.targetType === ReportTargetType.ANIMAL) {
       const animal = await prisma.animal.findUnique({ where: { id: data.targetId } });
       if (!animal || animal.deletedAt) throw new HttpError(404, "El animal denunciado no existe.");
+      if (animal.publisherId === reporterId) {
+        throw new HttpError(400, "No puedes radicar una denuncia contra tu propia publicación.");
+      }
     } else if (data.targetType === ReportTargetType.USER) {
       if (data.targetId === reporterId) {
         throw new HttpError(400, "No puedes radicar una denuncia contra tu propia cuenta.");

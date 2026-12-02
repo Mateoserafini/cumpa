@@ -256,14 +256,15 @@ export class FollowUpsService {
     });
 
     const allCompleted = allReports.every((r) => r.status === ReportStatus.CUMPLIDO);
-    const hasOverdue = allReports.some(
-      (r) => r.status === ReportStatus.ATRASADO || r.status === ReportStatus.INCUMPLIDO
-    );
+    const hasCritical = allReports.some((r) => r.status === ReportStatus.INCUMPLIDO);
+    const hasOverdue = allReports.some((r) => r.status === ReportStatus.ATRASADO);
     const newStatus = allCompleted
       ? FollowUpStatus.COMPLETADO
-      : hasOverdue
-        ? followUp.status
-        : FollowUpStatus.ACTIVO;
+      : hasCritical
+        ? FollowUpStatus.ALERTA_DISPARADA
+        : hasOverdue
+          ? FollowUpStatus.EN_MORA
+          : FollowUpStatus.ACTIVO;
 
     if (newStatus !== followUp.status) {
       await prisma.followUp.update({
@@ -298,7 +299,7 @@ export class FollowUpsService {
       },
     });
 
-    if (!report) {
+    if (!report || report.followUp.deletedAt !== null) {
       throw new HttpError(404, "Reporte mensual no encontrado.");
     }
 

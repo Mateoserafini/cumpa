@@ -24,6 +24,9 @@ router.post(
 // Historial de postulaciones emitidas por el adoptante
 router.get("/my-applications", authenticateToken, contactsController.getMyApplications);
 
+// Bandeja consolidada de postulaciones recibidas en todas las publicaciones del usuario
+router.get("/received", authenticateToken, contactsController.getReceivedApplications);
+
 // Bandeja de postulaciones recibidas para un animal publicado (solo publicador o admin)
 router.get(
   "/animal/:animalId",
