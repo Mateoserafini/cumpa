@@ -314,5 +314,18 @@ describe('EditPetPage & MyPublicationsPage integration', () => {
     await waitFor(() =>
       expect(petService.updateStatus).toHaveBeenCalledWith('animal-uuid-1', 'PAUSADA')
     );
+
+    let resolveUnmount: (val: never[]) => void = () => {};
+    vi.mocked(petService.getMyPublications).mockImplementationOnce(
+      () => new Promise((resolve) => { resolveUnmount = resolve; })
+    );
+    const { unmount } = render(
+      <MemoryRouter>
+        <MyPublicationsPage />
+      </MemoryRouter>
+    );
+    unmount();
+    resolveUnmount([]);
+    await Promise.resolve();
   });
 });

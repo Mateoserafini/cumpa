@@ -48,6 +48,9 @@ export interface PetQueryParams {
   size?: AnimalSize;
   ageCategory?: AnimalAgeCategory;
   modality?: AnimalModality;
+  vaccinated?: 'true';
+  dewormed?: 'true';
+  castrated?: 'true';
   province?: string;
   city?: string;
   search?: string;

@@ -80,8 +80,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
     try {
       await authService.resendVerification(formData.email.trim());
       setResendStatus('sent');
-    } catch {
+    } catch (err: unknown) {
       setResendStatus('idle');
+      const error = err as Error;
+      setErrorMessage(
+        error.message || 'No se pudo reenviar el correo de verificación. Intentá nuevamente.'
+      );
     }
   };
 

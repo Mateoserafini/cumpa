@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { HamburgerButton, MobileMenu } from './MobileMenu';
 import { usePrefetchCatalog } from '@/features/exploration/hooks/usePrefetchCatalog';
-import { toSafeExternalUrl } from '@/utils/url';
+import { toSafeImageUrl } from '@/utils/url';
 import {
   User as UserIcon,
   LogOut,
@@ -22,7 +22,7 @@ export const MainLayout: React.FC = () => {
   const hamburgerButtonRef = useRef<HTMLButtonElement>(null);
   const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
   const canPublish = Boolean(isInstitution || user?.role === 'PARTICULAR');
-  const safeAvatarUrl = toSafeExternalUrl(user?.avatarUrl);
+  const safeAvatarUrl = toSafeImageUrl(user?.avatarUrl);
 
   useEffect(() => {
     setMobileMenuOpen(false);

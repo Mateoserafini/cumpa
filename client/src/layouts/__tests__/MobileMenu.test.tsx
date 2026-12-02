@@ -110,6 +110,15 @@ describe('MobileMenu', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('descarta avatarUrl HTTP no seguro en el drawer mobile', () => {
+    renderMenu({
+      isAuthenticated: true,
+      user: { ...particular, avatarUrl: 'http://cdn.example.com/avatar.jpg' },
+    });
+
+    expect(screen.queryByRole('img', { name: 'Ana Pérez' })).not.toBeInTheDocument();
+  });
+
   it('administrador: muestra el acceso al panel', () => {
     renderMenu({ isAuthenticated: true, isAdmin: true, user: { ...particular, role: 'ADMIN' } });
     expect(screen.getByRole('link', { name: /Panel Administrador/ })).toHaveAttribute('href', '/admin');

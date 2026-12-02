@@ -34,9 +34,10 @@ export const SubmitReportModal: React.FC<SubmitReportModalProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        setError('La imagen no puede superar los 5MB.');
+      if (file.size > 15 * 1024 * 1024) {
+        setError('La imagen no puede superar los 15MB.');
         return;
       }
       setImageFile(file);
@@ -115,7 +116,7 @@ export const SubmitReportModal: React.FC<SubmitReportModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-2">
-              Fotografía Obligatoria (JPG / PNG / WebP, máx 5MB) *
+              Fotografía Obligatoria (JPG / PNG / WebP, máx 15MB) *
             </label>
 
             {imagePreview ? (

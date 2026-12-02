@@ -4,6 +4,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useRef,
   type ReactNode,
 } from 'react';
 import { authService } from '@/features/auth/services/authService';
@@ -37,14 +38,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(() => storage.getToken());
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const sessionVersionRef = useRef(0);
 
   const logout = useCallback(() => {
+    sessionVersionRef.current += 1;
     authService.logout();
     setToken(null);
     setUser(null);
   }, []);
 
   const refreshUser = useCallback(async () => {
+    const version = sessionVersionRef.current;
     const currentToken = storage.getToken();
     if (!currentToken) {
       setUser(null);
@@ -55,9 +59,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     try {
       const currentUser = await authService.getMe();
+      if (sessionVersionRef.current !== version) return;
       setUser(currentUser);
       setToken(currentToken);
     } catch (error) {
+      if (sessionVersionRef.current !== version) return;
       const status = (error as { status?: number })?.status;
       if (status === 401) {
         console.warn('Sesión no válida o expirada:', error);
@@ -66,7 +72,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         console.warn('Error transitorio al validar la sesión (se conserva el token):', error);
       }
     } finally {
-      setIsLoading(false);
+      if (sessionVersionRef.current === version) {
+        setIsLoading(false);
+      }
     }
   }, [logout]);
 
@@ -99,9 +107,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }, [logout, refreshUser]);
 
   const login = async (credentials: LoginCredentials): Promise<AuthResponse> => {
+    sessionVersionRef.current += 1;
     setIsLoading(true);
     try {
       const response = await authService.login(credentials);
+      sessionVersionRef.current += 1;
       setToken(response.token);
       try {
         const fullProfile = await authService.getMe();
