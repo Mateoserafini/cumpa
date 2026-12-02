@@ -185,12 +185,6 @@ describe('AdminDashboardPage integration', () => {
     expect(adminService.resolveReport).not.toHaveBeenCalled();
     confirmSpy.mockReturnValue(true);
 
-    // Sanctions require an explicit confirmation first; declining it must NOT call resolveReport
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
-    await user.click(screen.getByRole('button', { name: /Sancionar y Resolver/i }));
-    expect(adminService.resolveReport).not.toHaveBeenCalled();
-    confirmSpy.mockReturnValue(true);
-
     // Cancel prompt -> must NOT call resolveReport
     const promptSpy = vi.spyOn(window, 'prompt').mockReturnValueOnce(null);
     await user.click(screen.getByRole('button', { name: /Eliminar publicación/i }));
