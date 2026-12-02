@@ -3,6 +3,7 @@ import { trackingService } from '../services/trackingService';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/feedback/Alert';
 import { Camera, X, UploadCloud, CheckCircle2 } from 'lucide-react';
+import { useModalBehavior } from '@/hooks/useModalBehavior';
 
 interface SubmitReportModalProps {
   isOpen: boolean;
@@ -26,6 +27,8 @@ export const SubmitReportModal: React.FC<SubmitReportModalProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  useModalBehavior(isOpen, onClose, !isSubmitting);
 
   if (!isOpen) return null;
 
@@ -74,11 +77,12 @@ export const SubmitReportModal: React.FC<SubmitReportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
+    <div role="dialog" aria-modal="true" aria-label="Entrega de reporte mensual" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
       <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-xl border border-slate-100 relative">
         <button
           type="button"
           onClick={onClose}
+          aria-label="Cerrar"
           className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 transition"
         >
           <X className="w-5 h-5" />
@@ -130,7 +134,7 @@ export const SubmitReportModal: React.FC<SubmitReportModalProps> = ({
                   }}
                   className="absolute top-2 right-2 p-1.5 rounded-full bg-slate-900/70 text-white hover:bg-slate-900 transition"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             ) : (

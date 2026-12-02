@@ -1,2 +1,11 @@
 User-agent: *
 Allow: /
+Disallow: /perfil
+Disallow: /publicar
+Disallow: /mis-publicaciones
+Disallow: /solicitudes
+Disallow: /seguimientos
+Disallow: /admin
+Disallow: /oauth-success
+Disallow: /restablecer-clave
+Disallow: /verificar-cuenta

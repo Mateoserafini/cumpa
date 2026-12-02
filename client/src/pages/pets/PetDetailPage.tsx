@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { apiClient } from '@/services/apiClient';
-import { ENDPOINTS } from '@/services/endpoints';
+import { explorationService } from '@/features/exploration/services/explorationService';
 import { PetDetailHero, type DetailedAnimal } from '@/features/pets/components/PetDetailHero';
 import { PublisherInfoCard } from '@/features/pets/components/PublisherInfoCard';
 import { AdoptionModal } from '@/features/adoptions/components/AdoptionModal';
@@ -33,29 +32,38 @@ export const PetDetailPage: React.FC = () => {
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
+    if (!id) return;
+    // Si el usuario cambia de ficha antes de que responda la anterior, esa respuesta se descarta
+    const controller = new AbortController();
+
     const fetchAnimal = async () => {
-      if (!id) return;
       setIsLoading(true);
       setError(null);
 
       try {
-        const response = await apiClient.get<DetailedAnimal>(
-          ENDPOINTS.ANIMALS.DETAIL(id)
-        );
-        setAnimal(response.data);
+        const data = await explorationService.getAnimalById(id, controller.signal);
+        if (!controller.signal.aborted) setAnimal(data);
       } catch (err: unknown) {
+        if (controller.signal.aborted) return;
         const apiError = err as Error;
         setError(
           apiError.message ||
             'No se pudo encontrar la ficha de la mascota solicitada.'
         );
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     };
 
     void fetchAnimal();
+    return () => controller.abort();
   }, [id]);
+
+  // Limpia el temporizador del aviso "enlace copiado" si se sale de la página
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+  }, []);
 
   const handleShare = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -63,7 +71,8 @@ export const PetDetailPage: React.FC = () => {
         .writeText(window.location.href)
         .then(() => {
           setCopiedLink(true);
-          setTimeout(() => setCopiedLink(false), 2500);
+          if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+          copiedTimerRef.current = setTimeout(() => setCopiedLink(false), 2500);
         })
         .catch(() => {
           // Portapapeles no disponible en contexto inseguro

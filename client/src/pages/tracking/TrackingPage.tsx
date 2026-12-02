@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import { TrackingTimeline } from '@/features/tracking/components/TrackingTimeline';
@@ -15,29 +15,41 @@ export const TrackingPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchFollowUps = async () => {
+  // Petición en curso: al cambiar de pestaña se cancela la anterior para que sus datos
+  // (por ejemplo, los expedientes como tutor) no aparezcan en la otra pestaña.
+  const controllerRef = useRef<AbortController | null>(null);
+
+  const fetchFollowUps = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+
     setIsLoading(true);
     setError(null);
     try {
       const data =
         activeTab === 'GUARDIAN'
-          ? await trackingService.getAsGuardian()
-          : await trackingService.getAsAdopter();
+          ? await trackingService.getAsGuardian(controller.signal)
+          : await trackingService.getAsAdopter(controller.signal);
+      if (controller.signal.aborted) return;
       setFollowUps(data);
     } catch (err: unknown) {
+      if (controller.signal.aborted) return;
       const apiError = err as Error;
       setError(
         apiError.message ||
           'No fue posible obtener los casos de seguimiento post-adopción.'
       );
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted) setIsLoading(false);
     }
-  };
+  }, [activeTab]);
 
   useEffect(() => {
+    setFollowUps([]);
     void fetchFollowUps();
-  }, [activeTab]);
+    return () => controllerRef.current?.abort();
+  }, [fetchFollowUps]);
 
   const totalActive = followUps.filter((f) => f.status === 'ACTIVO').length;
   const totalCompleted = followUps.filter((f) => f.status === 'COMPLETADO').length;

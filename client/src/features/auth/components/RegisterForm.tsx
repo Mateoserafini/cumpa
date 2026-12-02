@@ -308,7 +308,6 @@ export const RegisterForm: React.FC = () => {
               rightIcon={
                 <button
                   type="button"
-                  tabIndex={-1}
                   onClick={() => setShowPassword(!showPassword)}
                   className="hover:text-slate-600 focus:outline-none transition p-1"
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}

@@ -50,7 +50,20 @@ apiClient.interceptors.response.use(
     return response;
   },
   (error: AxiosError<ApiErrorResponse>) => {
+    // Petición cancelada a propósito (AbortController): se propaga sin tratarla como error de red
+    if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
+      return Promise.reject(error);
+    }
+
     if (!error.response) {
+      // La petición tardó demasiado: el servidor pudo haberla procesado igual
+      if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+        return Promise.reject(
+          new Error(
+            'La solicitud tardó demasiado en responder. Antes de reintentar, revisá si la operación ya se completó (por ejemplo, en "Mis Publicaciones").'
+          )
+        );
+      }
       // Error de red / backend inaccesible
       const networkErrorMessage =
         'No se pudo conectar con el servidor. Verifique su conexión o intente nuevamente más tarde.';

@@ -126,7 +126,8 @@ describe('ContactPage integration', () => {
     );
     await user.click(screen.getByRole('button', { name: /Enviar mensaje/i }));
 
-    expect(screen.getByText(/¡Consulta registrada!/i)).toBeInTheDocument();
+    // Sin endpoint de contacto, la consulta se abre en el correo del usuario (no se finge un envío)
+    expect(screen.getByText(/¡Tu mensaje está listo para enviar!/i)).toBeInTheDocument();
     expect(screen.getByText(/María Gómez/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Enviar otra consulta/i }));

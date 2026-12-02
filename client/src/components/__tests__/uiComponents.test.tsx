@@ -87,7 +87,10 @@ describe('UI Core Components', () => {
       render(<GoogleAuthButton />);
 
       await user.click(screen.getByRole('button', { name: /Continuar con Google/i }));
-      expect(window.location.href).toBe(`${ENV.API_URL}/auth/google`);
+      const url = new URL(window.location.href);
+      expect(`${url.origin}${url.pathname}`).toBe(`${ENV.API_URL}/auth/google`);
+      expect(url.searchParams.has('role')).toBe(false);
+      expect(url.searchParams.get('nonce')).toMatch(/^[a-f0-9]{48}$/);
     });
 
     it('appends encoded role query param when role prop is provided', async () => {
@@ -95,7 +98,9 @@ describe('UI Core Components', () => {
       render(<GoogleAuthButton role="INSTITUCION" label="Registrarse con Google" />);
 
       await user.click(screen.getByRole('button', { name: /Registrarse con Google/i }));
-      expect(window.location.href).toBe(`${ENV.API_URL}/auth/google?role=INSTITUCION`);
+      const url = new URL(window.location.href);
+      expect(url.searchParams.get('role')).toBe('INSTITUCION');
+      expect(url.searchParams.get('nonce')).toBe(sessionStorage.getItem('cumpa_oauth_nonce'));
     });
 
     it('disables button while loading', () => {

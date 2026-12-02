@@ -20,25 +20,28 @@ interface UsePetSearchOptions {
 export const usePetSearch = (options: UsePetSearchOptions = {}) => {
   const { initialFilters = {}, autoFetch = true } = options;
 
-  const [animals, setAnimals] = useState<AnimalSummary[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(autoFetch);
+  const initialQuery: PetQueryParams = { page: 1, limit: 12, ...initialFilters };
+  // Si la página de inicio ya precargó el catálogo, se muestra al instante sin skeleton
+  const [prefetched] = useState(() => (autoFetch ? explorationService.peekAnimals(initialQuery) : null));
+
+  const [animals, setAnimals] = useState<AnimalSummary[]>(prefetched?.data ?? []);
+  const [isLoading, setIsLoading] = useState<boolean>(autoFetch && !prefetched);
   const [error, setError] = useState<string | null>(null);
 
   const [pagination, setPagination] = useState<PaginationState>({
-    total: 0,
-    totalPages: 1,
-    page: initialFilters.page || 1,
-    limit: initialFilters.limit || 12,
+    total: prefetched?.total ?? 0,
+    totalPages: prefetched?.totalPages ?? 1,
+    page: prefetched?.page ?? initialFilters.page ?? 1,
+    limit: prefetched?.limit ?? initialFilters.limit ?? 12,
   });
 
-  const [filters, setFiltersState] = useState<PetQueryParams>({
-    page: 1,
-    limit: 12,
-    ...initialFilters,
-  });
+  const [filters, setFiltersState] = useState<PetQueryParams>(initialQuery);
 
   // Referencia para evitar actualizar estado si el componente se desmonta
   const isMountedRef = useRef(true);
+  // Identificador de la última petición: las respuestas de peticiones anteriores se descartan
+  // (si el usuario cambia rápido de filtro o página, una respuesta lenta no pisa a la nueva)
+  const latestRequestRef = useRef(0);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -49,8 +52,8 @@ export const usePetSearch = (options: UsePetSearchOptions = {}) => {
 
   const fetchAnimals = useCallback(
     async (overrideFilters?: Partial<PetQueryParams>, replace = false) => {
-      setIsLoading(true);
-      setError(null);
+      const requestId = ++latestRequestRef.current;
+      const isCurrent = () => isMountedRef.current && requestId === latestRequestRef.current;
 
       const queryParams: PetQueryParams = replace
         ? { ...overrideFilters }
@@ -59,9 +62,13 @@ export const usePetSearch = (options: UsePetSearchOptions = {}) => {
             ...overrideFilters,
           };
 
+      const cached = explorationService.peekAnimals(queryParams);
+      setIsLoading(!cached);
+      setError(null);
+
       try {
-        const response = await explorationService.getAnimals(queryParams);
-        if (isMountedRef.current) {
+        const response = cached ?? (await explorationService.getAnimals(queryParams));
+        if (isCurrent()) {
           setAnimals(response.data);
           setPagination({
             total: response.total,
@@ -71,7 +78,7 @@ export const usePetSearch = (options: UsePetSearchOptions = {}) => {
           });
         }
       } catch (err: unknown) {
-        if (isMountedRef.current) {
+        if (isCurrent()) {
           const apiError = err as Error;
           setError(
             apiError.message ||
@@ -80,7 +87,7 @@ export const usePetSearch = (options: UsePetSearchOptions = {}) => {
           setAnimals([]);
         }
       } finally {
-        if (isMountedRef.current) {
+        if (isCurrent()) {
           setIsLoading(false);
         }
       }
@@ -88,13 +95,13 @@ export const usePetSearch = (options: UsePetSearchOptions = {}) => {
     [filters]
   );
 
-  // Carga inicial
+  // Carga inicial (se omite si los datos ya venían precargados)
+  const didInitialFetch = useRef(false);
   useEffect(() => {
-    if (autoFetch) {
-      void fetchAnimals();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!autoFetch || didInitialFetch.current) return;
+    didInitialFetch.current = true;
+    if (!prefetched) void fetchAnimals();
+  }, [autoFetch, prefetched, fetchAnimals]);
 
   const setPage = useCallback(
     (newPage: number) => {

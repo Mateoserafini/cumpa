@@ -133,9 +133,12 @@ describe('Auth Flows integration tests', () => {
       await user.click(radios[1]);
       await user.click(screen.getByRole('button', { name: /Continuar con Institución/i }));
 
-      // Step 2: Google button carries ?role=INSTITUCION
+      // Step 2: Google button carries role=INSTITUCION and the anti-CSRF nonce saved in sessionStorage
       await user.click(screen.getByRole('button', { name: /Registrarse con Google/i }));
-      expect(window.location.href).toBe(`${ENV.API_URL}/auth/google?role=INSTITUCION`);
+      const googleUrl = new URL(window.location.href);
+      expect(`${googleUrl.origin}${googleUrl.pathname}`).toBe(`${ENV.API_URL}/auth/google`);
+      expect(googleUrl.searchParams.get('role')).toBe('INSTITUCION');
+      expect(googleUrl.searchParams.get('nonce')).toBe(sessionStorage.getItem('cumpa_oauth_nonce'));
 
       // Complete form traditionally
       await user.type(screen.getByLabelText(/Razón Social/i), 'Refugio San Roque');
@@ -164,6 +167,7 @@ describe('Auth Flows integration tests', () => {
 
   describe('OAuthSuccessPage', () => {
     it('stores token, refreshes user, and redirects to / on valid OAuth token', async () => {
+      sessionStorage.setItem('cumpa_oauth_nonce', 'nonce-ok-123456789');
       vi.mocked(authService.getMe).mockResolvedValueOnce({
         id: 'u-google',
         email: 'g@cumpa.org',
@@ -173,7 +177,7 @@ describe('Auth Flows integration tests', () => {
       });
 
       render(
-        <MemoryRouter initialEntries={['/oauth-success?token=valid-oauth-jwt']}>
+        <MemoryRouter initialEntries={['/oauth-success#token=valid-oauth-jwt&nonce=nonce-ok-123456789']}>
           <AuthProvider>
             <Routes>
               <Route path="/oauth-success" element={<OAuthSuccessPage />} />
@@ -191,9 +195,10 @@ describe('Auth Flows integration tests', () => {
     it('redirects to /login?error=oauth_failed when token is invalid and refreshUser clears it', async () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       vi.mocked(authService.getMe).mockRejectedValueOnce(new Error('Token inválido'));
+      sessionStorage.setItem('cumpa_oauth_nonce', 'nonce-ok-123456789');
 
       render(
-        <MemoryRouter initialEntries={['/oauth-success?token=bad-jwt']}>
+        <MemoryRouter initialEntries={['/oauth-success#token=bad-jwt&nonce=nonce-ok-123456789']}>
           <AuthProvider>
             <Routes>
               <Route path="/oauth-success" element={<OAuthSuccessPage />} />

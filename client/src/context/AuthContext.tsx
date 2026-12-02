@@ -7,7 +7,7 @@ import React, {
   type ReactNode,
 } from 'react';
 import { authService } from '@/features/auth/services/authService';
-import { storage } from '@/utils/storage';
+import { storage, AUTH_TOKEN_STORAGE_KEY } from '@/utils/storage';
 import type {
   User,
   LoginCredentials,
@@ -81,6 +81,21 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       window.removeEventListener('cumpa:unauthorized', handleUnauthorized);
     };
   }, [logout]);
+
+  // Sincroniza la sesión entre pestañas: cerrar sesión (o iniciarla) en una pestaña
+  // se refleja en las demás sin esperar a un 401
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== AUTH_TOKEN_STORAGE_KEY) return;
+      if (!event.newValue) {
+        logout();
+      } else {
+        void refreshUser();
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [logout, refreshUser]);
 
   const login = async (credentials: LoginCredentials): Promise<AuthResponse> => {
     setIsLoading(true);

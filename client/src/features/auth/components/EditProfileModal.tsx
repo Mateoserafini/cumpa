@@ -77,8 +77,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     if (trimmedAvatar.length > 0) {
       try {
         const parsed = new URL(trimmedAvatar);
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-          errors.avatarUrl = 'La URL de la foto debe comenzar con http:// o https://.';
+        if (parsed.protocol !== 'https:') {
+          errors.avatarUrl = 'La URL de la foto debe ser segura y comenzar con https://.';
         }
       } catch {
         errors.avatarUrl = 'Ingrese una URL válida para la foto de perfil.';

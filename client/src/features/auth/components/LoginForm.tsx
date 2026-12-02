@@ -26,6 +26,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [resendStatus, setResendStatus] = useState<'idle' | 'loading' | 'sent'>('idle');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -106,7 +107,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
         navigate(fromLocation === '/login' ? '/' : fromLocation, { replace: true });
       }
     } catch (err: unknown) {
-      const error = err as Error;
+      const error = err as Error & { data?: { details?: { code?: string } } };
+      setErrorCode(error.data?.details?.code ?? null);
       setErrorMessage(
         error.message || 'Credenciales inválidas. Por favor verifique sus datos.'
       );
@@ -116,6 +118,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   };
 
   const isEmailUnverified =
+    errorCode === 'EMAIL_NOT_VERIFIED' ||
     errorMessage?.toLowerCase().includes('verificar') ||
     errorMessage?.toLowerCase().includes('activación');
 
@@ -216,7 +219,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
               rightIcon={
                 <button
                   type="button"
-                  tabIndex={-1}
                   onClick={() => setShowPassword(!showPassword)}
                   className="hover:text-slate-600 focus:outline-none transition p-1"
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}

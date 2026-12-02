@@ -18,7 +18,7 @@ const variantClasses = {
   brand: 'border-brand-200 border-t-brand-600',
   white: 'border-white/30 border-t-white',
   slate: 'border-slate-200 border-t-slate-600',
-  current: 'border-current/30 border-t-current',
+  current: 'border-current border-t-transparent opacity-80',
 };
 
 export const Spinner: React.FC<SpinnerProps> = ({
