@@ -7,7 +7,7 @@ import {
 } from "./followups.validation";
 import { validateRequest } from "../../middlewares/validateRequest.middleware";
 import { authenticateToken } from "../../middlewares/auth.middleware";
-import { upload } from "../../config/cloudinary.config";
+import { uploadImages, verifyFileSignatures } from "../../config/cloudinary.config";
 
 const router = Router();
 
@@ -30,7 +30,8 @@ router.get(
 router.post(
   "/:followUpId/report/:monthNumber",
   authenticateToken,
-  upload.single("image"),
+  uploadImages.single("image"),
+  verifyFileSignatures("image"),
   submitReportValidation,
   validateRequest,
   followUpsController.submitMonthlyReport

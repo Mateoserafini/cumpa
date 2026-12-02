@@ -14,11 +14,16 @@ import {
   ReportStatus,
 } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { validateCuit } from "../src/utils/cuitValidator";
+import { assertSeedAllowed } from "../src/utils/seedGuard";
 
 const prisma = new PrismaClient();
 
 async function main() {
+  // Guarda de entorno: nunca poblar producción por accidente
+  assertSeedAllowed();
+
   console.log("🌱 [Seed] Iniciando inicialización de datos de prueba en la base de datos...\n");
 
   // 1. Limpieza preventiva de datos previos para asegurar idempotencia
@@ -51,6 +56,9 @@ async function main() {
     await prisma.institutionalProfile.deleteMany({
       where: { userId: { in: userIds } },
     });
+    await prisma.report.deleteMany({
+      where: { reporterId: { in: userIds } },
+    });
     await prisma.user.deleteMany({
       where: { id: { in: userIds } },
     });
@@ -59,9 +67,16 @@ async function main() {
 
   // 2. Hasheo seguro de contraseñas
   const salt = await bcrypt.genSalt(10);
-  const passwordAdmin = await bcrypt.hash("AdminPassword123!", salt);
-  const passwordParticular = await bcrypt.hash("Particular123!", salt);
-  const passwordRefugio = await bcrypt.hash("Refugio123!", salt);
+  // Las contraseñas se leen del entorno; si faltan se generan aleatorias y se muestran una sola vez.
+  const plainAdmin = process.env.SEED_ADMIN_PASSWORD || `Adm-${crypto.randomBytes(9).toString("base64url")}1`;
+  const plainParticular = process.env.SEED_USER_PASSWORD || "Particular123!";
+  const plainRefugio = process.env.SEED_USER_PASSWORD || "Refugio123!";
+  if (!process.env.SEED_ADMIN_PASSWORD) {
+    console.log(`🔐 [Seed] Contraseña generada para admin@cumpa.org: ${plainAdmin}`);
+  }
+  const passwordAdmin = await bcrypt.hash(plainAdmin, salt);
+  const passwordParticular = await bcrypt.hash(plainParticular, salt);
+  const passwordRefugio = await bcrypt.hash(plainRefugio, salt);
 
   // 3. Crear Usuario 1: ADMIN
   console.log("👤 [Seed] Creando usuario con rol ADMIN...");

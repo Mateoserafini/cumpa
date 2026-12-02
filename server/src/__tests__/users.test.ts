@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import request from "supertest";
 import app from "../app";
 import { Role, VerificationStatus } from "@prisma/client";
-import { seedUser, seedInstitutionalProfile, generateTestToken } from "./helpers";
+import { seedUser, seedInstitutionalProfile, generateTestToken, fakePdf } from "./helpers";
 import { db } from "./mockDb";
 
 describe("Users & Profiles Integration Tests (/api/users)", () => {
@@ -117,7 +117,7 @@ describe("Users & Profiles Integration Tests (/api/users)", () => {
         .field("legalName", "Fundación Rescate Animal")
         .field("cuit", "30-11111111-8")
         .field("websiteUrl", "https://rescateanimal.org")
-        .attach("documentFile", Buffer.from("dummy-pdf-content"), {
+        .attach("documentFile", fakePdf(), {
           filename: "constancia_cuit.pdf",
           contentType: "application/pdf",
         });

@@ -1,6 +1,7 @@
 import prisma from "../../config/prisma";
 import { HttpError } from "../../middlewares/errorHandler.middleware";
 import emailService from "../notifications/email.service";
+import { resolveDocumentUrl } from "../../config/cloudinary.config";
 import {
   Role,
   VerificationStatus,
@@ -10,6 +11,7 @@ import {
   AnimalStatus,
   FollowUpStatus,
   ReportStatus,
+  RequestStatus,
   Prisma,
 } from "@prisma/client";
 
@@ -58,7 +60,11 @@ export class AdminService {
       orderBy: { createdAt: "asc" },
     });
 
-    return pending;
+    // Los documentos legales son privados: se entrega una URL firmada que vence en minutos
+    return pending.map((profile) => ({
+      ...profile,
+      documentUrl: resolveDocumentUrl(profile.documentUrl),
+    }));
   }
 
   /**
@@ -69,13 +75,22 @@ export class AdminService {
       where: { id: institutionId },
       include: {
         user: {
-          select: { email: true, name: true },
+          select: { email: true, name: true, deletedAt: true },
         },
       },
     });
 
-    if (!profile) {
+    if (!profile || profile.deletedAt) {
       throw new HttpError(404, "Perfil institucional no encontrado.");
+    }
+
+    if ((profile.user as { deletedAt?: Date | null } | null)?.deletedAt) {
+      throw new HttpError(409, "La cuenta asociada a este perfil fue dada de baja.");
+    }
+
+    // Solo se dictamina una solicitud pendiente (evita re-aprobar o revertir sin una nueva solicitud)
+    if (profile.verificationStatus !== VerificationStatus.PENDIENTE) {
+      throw new HttpError(409, `La solicitud ya fue resuelta (${profile.verificationStatus}).`);
     }
 
     const updated = await prisma.institutionalProfile.update({
@@ -83,7 +98,7 @@ export class AdminService {
       data: {
         verificationStatus: data.status,
         verificationNotes: data.notes,
-        verifiedAt: new Date(),
+        verifiedAt: data.status === VerificationStatus.APROBADA ? new Date() : null,
         verifiedByAdminId: adminId,
       },
     });
@@ -211,6 +226,23 @@ export class AdminService {
     }
 
     await prisma.$transaction(async (tx) => {
+      // Reclamar la denuncia: si otro admin la resolvió al mismo tiempo, se aborta
+      const claimed = await tx.report.updateMany({
+        where: {
+          id: reportId,
+          status: { in: [ReportReviewStatus.PENDIENTE, ReportReviewStatus.EN_REVISION] },
+        },
+        data: {
+          status: data.status,
+          resolutionNotes: data.resolutionNotes,
+          resolvedByAdminId: adminId,
+          resolvedAt: new Date(),
+        },
+      });
+      if (claimed.count !== 1) {
+        throw new HttpError(409, "La denuncia ya fue resuelta.");
+      }
+
       // Aplicar acción sancionatoria si se solicitó
       if (data.takeAction === "BAN_USER") {
         const userId =
@@ -219,35 +251,33 @@ export class AdminService {
             : (await tx.animal.findUnique({ where: { id: report.targetId } }))?.publisherId;
 
         const target = userId ? await tx.user.findUnique({ where: { id: userId } }) : null;
-        if (target?.role === Role.ADMIN) {
+        if (!target) {
+          throw new HttpError(404, "El usuario a sancionar no existe.");
+        }
+        if (target.role === Role.ADMIN) {
           throw new HttpError(400, "No se puede dar de baja a un administrador.");
         }
-        if (target) {
-          await tx.user.update({
-            where: { id: target.id },
-            data: { deletedAt: new Date() },
-          });
-        }
+        await this.banUser(tx, target.id);
       } else if (data.takeAction === "DELETE_ANIMAL" && report.targetType === ReportTargetType.ANIMAL) {
         const targetAnimal = await tx.animal.findUnique({ where: { id: report.targetId } });
-        if (targetAnimal) {
-          await tx.animal.update({
-            where: { id: report.targetId },
-            data: { deletedAt: new Date() },
-          });
+        if (!targetAnimal) {
+          throw new HttpError(404, "La publicación a eliminar no existe.");
         }
+        await tx.animal.update({
+          where: { id: report.targetId },
+          data: { deletedAt: new Date() },
+        });
+        await tx.adoptionRequest.updateMany({
+          where: {
+            animalId: report.targetId,
+            status: { in: [RequestStatus.PENDIENTE, RequestStatus.EN_REVISION] },
+          },
+          data: {
+            status: RequestStatus.CANCELADA,
+            rejectionReason: "La publicación fue dada de baja por moderación.",
+          },
+        });
       }
-
-      // Marcar reporte
-      await tx.report.update({
-        where: { id: reportId },
-        data: {
-          status: data.status,
-          resolutionNotes: data.resolutionNotes,
-          resolvedByAdminId: adminId,
-          resolvedAt: new Date(),
-        },
-      });
     });
 
     return {
@@ -255,6 +285,44 @@ export class AdminService {
       reportId,
       status: data.status,
     };
+  }
+
+  /**
+   * Sanción: baja lógica del usuario y de su actividad abierta en la plataforma.
+   * - Sus publicaciones dejan de mostrarse (el catálogo filtra publicadores dados de baja)
+   *   y se pausan para que no sigan recibiendo postulaciones.
+   * - Se cancelan sus postulaciones activas y las que otros hicieron a sus animales.
+   */
+  private async banUser(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.user.update({
+      where: { id: userId },
+      data: { deletedAt: new Date(), tokenVersion: { increment: 1 } },
+    });
+
+    await tx.animal.updateMany({
+      where: {
+        publisherId: userId,
+        deletedAt: null,
+        status: { in: [AnimalStatus.DISPONIBLE, AnimalStatus.EN_PROCESO] },
+      },
+      data: { status: AnimalStatus.PAUSADA },
+    });
+
+    await tx.adoptionRequest.updateMany({
+      where: {
+        applicantId: userId,
+        status: { in: [RequestStatus.PENDIENTE, RequestStatus.EN_REVISION] },
+      },
+      data: { status: RequestStatus.CANCELADA, rejectionReason: "La cuenta del postulante fue sancionada." },
+    });
+
+    await tx.adoptionRequest.updateMany({
+      where: {
+        animal: { publisherId: userId },
+        status: { in: [RequestStatus.PENDIENTE, RequestStatus.EN_REVISION] },
+      },
+      data: { status: RequestStatus.CANCELADA, rejectionReason: "La cuenta del publicador fue sancionada." },
+    });
   }
 
   /**

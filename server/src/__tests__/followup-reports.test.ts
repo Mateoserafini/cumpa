@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import request from "supertest";
 import app from "../app";
 import { Role, ReportStatus } from "@prisma/client";
-import { seedUser, seedAnimal, generateTestToken } from "./helpers";
+import { seedUser, seedAnimal, generateTestToken, fakeJpeg } from "./helpers";
 import { db } from "./mockDb";
 
 describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
@@ -49,6 +49,10 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
       .send({ status: "APROBADA" });
 
     followUpId = approveRes.body.followUpId;
+
+    // Simula el paso del tiempo: el reporte del Mes 1 ya está dentro de su ventana de entrega
+    const month1 = db.followUpReports.find((r) => r.followUpId === followUpId && r.monthNumber === 1)!;
+    month1.dueDate = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
   });
 
   describe("POST /api/followups/:followUpId/report/:monthNumber", () => {
@@ -85,7 +89,7 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
         .post(`/api/followups/${followUpId}/report/1`)
         .set("Authorization", `Bearer ${adopterToken}`)
         .field("notes", "Simba está adaptándose bárbaro y jugando en el patio.")
-        .attach("image", Buffer.from("dummy-image-bytes"), {
+        .attach("image", fakeJpeg(), {
           filename: "simba_mes_1.jpg",
           contentType: "image/jpeg",
         });
@@ -108,7 +112,7 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
       await request(app)
         .post(`/api/followups/${followUpId}/report/1`)
         .set("Authorization", `Bearer ${adopterToken}`)
-        .attach("image", Buffer.from("dummy-image"), {
+        .attach("image", fakeJpeg(), {
           filename: "foto.jpg",
           contentType: "image/jpeg",
         });
@@ -117,7 +121,7 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
       const duplicateRes = await request(app)
         .post(`/api/followups/${followUpId}/report/1`)
         .set("Authorization", `Bearer ${adopterToken}`)
-        .attach("image", Buffer.from("dummy-image-2"), {
+        .attach("image", fakeJpeg(), {
           filename: "foto2.jpg",
           contentType: "image/jpeg",
         });
@@ -150,7 +154,7 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
       const submitRes = await request(app)
         .post(`/api/followups/${followUpId}/report/1`)
         .set("Authorization", `Bearer ${adopterToken}`)
-        .attach("image", Buffer.from("dummy-image"), {
+        .attach("image", fakeJpeg(), {
           filename: "foto.jpg",
           contentType: "image/jpeg",
         });

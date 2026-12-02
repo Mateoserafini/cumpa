@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import request from "supertest";
 import app from "../app";
 import { db, resetMockDb } from "./mockDb";
-import { seedUser, seedAnimal, seedInstitutionalProfile, generateTestToken } from "./helpers";
+import { seedUser, seedAnimal, seedInstitutionalProfile, generateTestToken, fakeJpeg } from "./helpers";
 import { Role, Species, Sex, Size, AgeCategory, Modality, AnimalStatus, VerificationStatus } from "@prisma/client";
 
 describe("Animals Integration Tests (/api/animals)", () => {
@@ -125,7 +125,7 @@ describe("Animals Integration Tests (/api/animals)", () => {
       const particular = await seedUser({ role: Role.PARTICULAR });
       const token = generateTestToken(particular);
 
-      const fakeImageBuffer = Buffer.from("fake-image-bytes-jpeg-test");
+      const fakeImageBuffer = fakeJpeg();
 
       const response = await request(app)
         .post("/api/animals")
@@ -188,7 +188,7 @@ describe("Animals Integration Tests (/api/animals)", () => {
       });
 
       const token = generateTestToken(institucion);
-      const fakeImageBuffer = Buffer.from("fake-image-bytes");
+      const fakeImageBuffer = fakeJpeg();
 
       const response = await request(app)
         .post("/api/animals")
@@ -219,7 +219,7 @@ describe("Animals Integration Tests (/api/animals)", () => {
       });
 
       const token = generateTestToken(institucion);
-      const fakeImageBuffer = Buffer.from("fake-image-bytes");
+      const fakeImageBuffer = fakeJpeg();
 
       const response = await request(app)
         .post("/api/animals")
@@ -250,7 +250,7 @@ describe("Animals Integration Tests (/api/animals)", () => {
       });
 
       const token = generateTestToken(institucion);
-      const fakeImageBuffer = Buffer.from("fake-image-bytes");
+      const fakeImageBuffer = fakeJpeg();
 
       const response = await request(app)
         .post("/api/animals")
