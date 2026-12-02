@@ -7,7 +7,6 @@ dotenv.config({ path: path.resolve(__dirname, "../.env") });
 import emailService from "../src/modules/notifications/email.service";
 
 async function run() {
-  // Destinatario: argumento de línea de comandos o TEST_EMAIL_TO (nunca un email fijo en el código)
   const targetEmail = process.argv[2] || process.env.TEST_EMAIL_TO;
   if (!targetEmail) {
     console.error("Uso: npm run email:test -- destinatario@ejemplo.com  (o definí TEST_EMAIL_TO)");

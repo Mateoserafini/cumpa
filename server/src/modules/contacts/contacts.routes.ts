@@ -11,7 +11,6 @@ import { applicationRateLimit } from "../../middlewares/rateLimiter.middleware";
 
 const router = Router();
 
-// Postularse para adopción o tránsito (usuario autenticado)
 router.post(
   "/apply",
   authenticateToken,
@@ -21,10 +20,10 @@ router.post(
   contactsController.submitApplication
 );
 
-// Historial de postulaciones emitidas por el adoptante
 router.get("/my-applications", authenticateToken, contactsController.getMyApplications);
 
-// Bandeja de postulaciones recibidas para un animal publicado (solo publicador o admin)
+router.get("/received", authenticateToken, contactsController.getReceivedApplications);
+
 router.get(
   "/animal/:animalId",
   authenticateToken,
@@ -33,7 +32,6 @@ router.get(
   contactsController.getApplicationsByAnimal
 );
 
-// Dictamen y resolución de una postulación
 router.patch(
   "/:id/status",
   authenticateToken,

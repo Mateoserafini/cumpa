@@ -13,7 +13,6 @@ export const RegisterForm: React.FC = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
 
-  // Paso 1: Selección de Tipo de Cuenta | Paso 2: Carga de Datos
   const [step, setStep] = useState<1 | 2>(1);
   const [selectedRole, setSelectedRole] = useState<AccountRoleOption>('PARTICULAR');
 
@@ -124,7 +123,6 @@ export const RegisterForm: React.FC = () => {
     }
   };
 
-  // Pantalla de confirmación tras registro exitoso
   if (isSuccess) {
     return (
       <div className="w-full max-w-md mx-auto bg-white rounded-2xl shadow-card border border-slate-100 p-8 text-center animate-fadeIn">
@@ -154,7 +152,6 @@ export const RegisterForm: React.FC = () => {
 
   return (
     <div className="w-full max-w-lg mx-auto bg-white rounded-2xl shadow-card border border-slate-100 p-6 sm:p-8">
-      {/* Indicador de Pasos */}
       <div className="flex items-center justify-between pb-6 mb-6 border-b border-slate-100">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
@@ -176,7 +173,6 @@ export const RegisterForm: React.FC = () => {
         )}
       </div>
 
-      {/* Alerta de Error */}
       {errorMessage && (
         <div className="mb-6">
           <Alert variant="error" title="No se pudo registrar" onClose={() => setErrorMessage(null)}>
@@ -185,7 +181,6 @@ export const RegisterForm: React.FC = () => {
         </div>
       )}
 
-      {/* PASO 1: Selector de Rol */}
       {step === 1 && (
         <div className="space-y-6">
           <AccountTypeSelector
@@ -218,10 +213,8 @@ export const RegisterForm: React.FC = () => {
         </div>
       )}
 
-      {/* PASO 2: Formulario de Datos */}
       {step === 2 && (
         <div>
-          {/* Botón de registro con Google (envía el rol elegido al backend) */}
           <div className="mb-6">
             <GoogleAuthButton
               isLoading={isSubmitting}
@@ -230,7 +223,6 @@ export const RegisterForm: React.FC = () => {
             />
           </div>
 
-          {/* Divisor con texto (mismo layout que LoginForm) */}
           <div className="relative my-6 text-center">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-slate-200" />

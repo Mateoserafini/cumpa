@@ -4,30 +4,25 @@ import { uploadToCloudinary, deleteFromCloudinary } from "../../config/cloudinar
 import { Role, ReportStatus, FollowUpStatus } from "@prisma/client";
 import { formatDateAR } from "../../utils/dates";
 
-/** Días antes del vencimiento a partir de los cuales se habilita la entrega de un reporte mensual. */
 export const REPORT_SUBMISSION_WINDOW_DAYS = 7;
 
-/** Estados de un reporte que todavía admiten una entrega (incluye las entregas tardías). */
 const SUBMITTABLE_REPORT_STATUSES: ReportStatus[] = [
   ReportStatus.PENDIENTE,
   ReportStatus.ATRASADO,
   ReportStatus.INCUMPLIDO,
 ];
 
-/** Primer instante en que se puede entregar el reporte con este vencimiento. */
 export function getReportOpensAt(dueDate: Date): Date {
   return new Date(dueDate.getTime() - REPORT_SUBMISSION_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 }
 
 export class FollowUpsService {
-  /**
-   * Expedientes de seguimiento activos donde el usuario es el Adoptante responsable
-   */
   async getAsAdopter(userId: string) {
     const followUps = await prisma.followUp.findMany({
       where: {
         adopterId: userId,
         deletedAt: null,
+        animal: { deletedAt: null },
       },
       orderBy: { createdAt: "desc" },
       include: {
@@ -66,14 +61,12 @@ export class FollowUpsService {
     }));
   }
 
-  /**
-   * Expedientes de seguimiento donde el usuario es el Tutor/Rescatista supervisor
-   */
   async getAsGuardian(userId: string) {
     const followUps = await prisma.followUp.findMany({
       where: {
         guardianId: userId,
         deletedAt: null,
+        animal: { deletedAt: null },
       },
       orderBy: { createdAt: "desc" },
       include: {
@@ -114,12 +107,9 @@ export class FollowUpsService {
     }));
   }
 
-  /**
-   * Detalle completo del expediente de seguimiento y sus 6 reportes mensuales
-   */
   async getFollowUpById(followUpId: string, userId: string, userRole: Role) {
     const followUp = await prisma.followUp.findFirst({
-      where: { id: followUpId, deletedAt: null },
+      where: { id: followUpId, deletedAt: null, animal: { deletedAt: null } },
       include: {
         animal: {
           select: {
@@ -172,9 +162,6 @@ export class FollowUpsService {
     return followUp;
   }
 
-  /**
-   * Carga obligatoria del reporte fotográfico mensual por parte del Adoptante
-   */
   async submitMonthlyReport(
     followUpId: string,
     monthNumber: number,
@@ -183,7 +170,7 @@ export class FollowUpsService {
     file?: Express.Multer.File
   ) {
     const followUp = await prisma.followUp.findFirst({
-      where: { id: followUpId, deletedAt: null },
+      where: { id: followUpId, deletedAt: null, animal: { deletedAt: null } },
     });
 
     if (!followUp) {
@@ -231,7 +218,6 @@ export class FollowUpsService {
     const imageUrl = uploadRes.url;
     const imagePublicId = uploadRes.publicId;
 
-    // UPDATE condicionado: si dos envíos llegan a la vez, solo uno marca el reporte como cumplido
     const claimed = await prisma.followUpReport.updateMany({
       where: { id: report.id, status: { in: SUBMITTABLE_REPORT_STATUSES } },
       data: {
@@ -250,20 +236,20 @@ export class FollowUpsService {
 
     const updatedReport = (await prisma.followUpReport.findUnique({ where: { id: report.id } }))!;
 
-    // Evaluar si todos los 6 reportes fueron cumplidos para cerrar el seguimiento
     const allReports = await prisma.followUpReport.findMany({
       where: { followUpId },
     });
 
     const allCompleted = allReports.every((r) => r.status === ReportStatus.CUMPLIDO);
-    const hasOverdue = allReports.some(
-      (r) => r.status === ReportStatus.ATRASADO || r.status === ReportStatus.INCUMPLIDO
-    );
+    const hasCritical = allReports.some((r) => r.status === ReportStatus.INCUMPLIDO);
+    const hasOverdue = allReports.some((r) => r.status === ReportStatus.ATRASADO);
     const newStatus = allCompleted
       ? FollowUpStatus.COMPLETADO
-      : hasOverdue
-        ? followUp.status
-        : FollowUpStatus.ACTIVO;
+      : hasCritical
+        ? FollowUpStatus.ALERTA_DISPARADA
+        : hasOverdue
+          ? FollowUpStatus.EN_MORA
+          : FollowUpStatus.ACTIVO;
 
     if (newStatus !== followUp.status) {
       await prisma.followUp.update({
@@ -281,9 +267,6 @@ export class FollowUpsService {
     };
   }
 
-  /**
-   * Registro de conformidad o feedback por parte del Tutor/Rescatista
-   */
   async reviewReport(
     reportId: string,
     userId: string,
@@ -298,7 +281,7 @@ export class FollowUpsService {
       },
     });
 
-    if (!report) {
+    if (!report || report.followUp.deletedAt !== null) {
       throw new HttpError(404, "Reporte mensual no encontrado.");
     }
 
@@ -315,7 +298,6 @@ export class FollowUpsService {
       where: { id: reportId },
       data: {
         reviewedByGuardian,
-        // Un feedback vacío no borra el comentario anterior
         guardianFeedback: trimmedFeedback.length > 0 ? trimmedFeedback : report.guardianFeedback,
       },
     });

@@ -1,9 +1,5 @@
 import { useEffect } from 'react';
 
-/**
- * Comportamiento estándar de un modal accesible: cierra con Escape y bloquea el scroll
- * del fondo mientras está abierto.
- */
 export function useModalBehavior(isOpen: boolean, onClose: () => void, canClose: boolean = true): void {
   useEffect(() => {
     if (!isOpen) return;

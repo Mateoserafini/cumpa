@@ -7,6 +7,12 @@ import { adminService } from '@/features/admin/services/adminService';
 import { PetForm } from '@/features/pets/components/PetForm';
 import { petService } from '@/features/pets/services/petService';
 import { PublisherInfoCard } from '@/features/pets/components/PublisherInfoCard';
+import { CloudinaryUploader } from '@/features/pets/components/CloudinaryUploader';
+import { SubmitReportModal } from '@/features/tracking/components/SubmitReportModal';
+import { trackingService } from '@/features/tracking/services/trackingService';
+import { InstitutionalVerificationModal } from '@/features/auth/components/InstitutionalVerificationModal';
+import { usersService } from '@/features/auth/services/usersService';
+import * as imageCompression from '@/utils/imageCompression';
 
 vi.mock('@/features/admin/services/adminService', () => ({
   adminService: {
@@ -18,6 +24,18 @@ vi.mock('@/features/pets/services/petService', () => ({
   petService: {
     createAnimal: vi.fn(),
     updateAnimal: vi.fn(),
+  },
+}));
+
+vi.mock('@/features/tracking/services/trackingService', () => ({
+  trackingService: {
+    submitMonthlyReport: vi.fn(),
+  },
+}));
+
+vi.mock('@/features/auth/services/usersService', () => ({
+  usersService: {
+    submitInstitutionalVerification: vi.fn(),
   },
 }));
 
@@ -165,7 +183,6 @@ describe('PetForm component', () => {
       </MemoryRouter>
     );
 
-    // Clear optional fields and uncheck specialNeeds
     await user.clear(screen.getByLabelText(/Raza \(Opcional\)/i));
     await user.clear(screen.getByLabelText(/Edad Estimada en Meses/i));
     await user.clear(screen.getByLabelText(/Observaciones de Salud/i));
@@ -215,5 +232,101 @@ describe('PublisherInfoCard security & formatting', () => {
     expect(screen.queryByRole('link', { name: /Sitio Web/i })).not.toBeInTheDocument();
     const igLink = screen.getByRole('link', { name: /Instagram/i });
     expect(igLink).toHaveAttribute('href', 'https://instagram.com/refugio_seguro');
+  });
+});
+
+function fakeFile(name: string, type: string, sizeBytes: number): File {
+  const file = new File(['contenido'], name, { type });
+  Object.defineProperty(file, 'size', { value: sizeBytes });
+  return file;
+}
+
+describe('Uploaders and InstitutionalVerificationModal limits', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('CloudinaryUploader accepts mobile photos up to 15MB, rejects >15MB, and resets input value', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { container } = render(<CloudinaryUploader images={[]} onChange={onChange} />);
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+
+    const photo8MB = fakeFile('camara.jpg', 'image/jpeg', 8 * 1024 * 1024);
+    await user.upload(input, photo8MB);
+    expect(onChange).toHaveBeenCalledWith([photo8MB]);
+    expect(input.value).toBe('');
+
+    const photo16MB = fakeFile('pesada.jpg', 'image/jpeg', 16 * 1024 * 1024);
+    await user.upload(input, photo16MB);
+    expect(screen.getByText(/máximo de 15MB/i)).toBeInTheDocument();
+    expect(input.value).toBe('');
+  });
+
+  it('SubmitReportModal accepts mobile photos up to 15MB, rejects >15MB, and resets input value', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <SubmitReportModal
+        isOpen
+        onClose={vi.fn()}
+        followUpId="fu-1"
+        monthNumber={1}
+        animalName="Milo"
+        onSuccess={vi.fn()}
+      />
+    );
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+
+    const photo16MB = fakeFile('muy-grande.jpg', 'image/jpeg', 16 * 1024 * 1024);
+    await user.upload(input, photo16MB);
+    expect(screen.getByText(/La imagen no puede superar los 15MB/i)).toBeInTheDocument();
+    expect(input.value).toBe('');
+
+    const photo9MB = fakeFile('reporte.jpg', 'image/jpeg', 9 * 1024 * 1024);
+    await user.upload(input, photo9MB);
+    expect(screen.queryByText(/no puede superar los 15MB/i)).not.toBeInTheDocument();
+    expect(input.value).toBe('');
+  });
+
+  it('InstitutionalVerificationModal compresses image documents and rejects files over 4MB before sending', async () => {
+    const user = userEvent.setup();
+    const compressedSmall = fakeFile('constancia.webp', 'image/webp', 800 * 1024);
+    const compressSpy = vi.spyOn(imageCompression, 'compressImage');
+    vi.mocked(usersService.submitInstitutionalVerification).mockResolvedValueOnce({
+      message: 'OK',
+      profileId: 'inst-1',
+      status: 'PENDIENTE',
+    });
+
+    const onSuccess = vi.fn();
+    const onClose = vi.fn();
+    const { container } = render(
+      <InstitutionalVerificationModal isOpen onClose={onClose} onSuccess={onSuccess} />
+    );
+
+    await user.type(screen.getByLabelText(/Razón Social/i), 'Refugio Patitas');
+    await user.type(screen.getByLabelText(/CUIT Fiscal/i), '30-71234567-1');
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+
+    const pdf5MB = fakeFile('estatuto.pdf', 'application/pdf', 5 * 1024 * 1024);
+    await user.upload(fileInput, pdf5MB);
+    expect(fileInput.value).toBe('');
+    await user.click(screen.getByRole('button', { name: /Enviar a Auditoría/i }));
+    expect(await screen.findByText(/límite máximo de 4MB/i)).toBeInTheDocument();
+    expect(usersService.submitInstitutionalVerification).not.toHaveBeenCalled();
+
+    compressSpy.mockResolvedValueOnce(compressedSmall);
+    const rawPhoto7MB = fakeFile('cuit.jpg', 'image/jpeg', 7 * 1024 * 1024);
+    await user.upload(fileInput, rawPhoto7MB);
+    expect(fileInput.value).toBe('');
+    await user.click(screen.getByRole('button', { name: /Enviar a Auditoría/i }));
+
+    await waitFor(() => expect(usersService.submitInstitutionalVerification).toHaveBeenCalledTimes(1));
+    expect(compressSpy).toHaveBeenCalledWith(rawPhoto7MB);
+    const sentForm = vi.mocked(usersService.submitInstitutionalVerification).mock.calls[0][0];
+    expect(sentForm.get('documentFile')).toBe(compressedSmall);
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(trackingService.submitMonthlyReport).not.toHaveBeenCalled();
   });
 });

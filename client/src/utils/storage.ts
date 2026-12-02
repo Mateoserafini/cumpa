@@ -1,7 +1,3 @@
-/**
- * Administrador seguro de almacenamiento local para tokens y preferencias de sesión.
- */
-
 export const AUTH_TOKEN_STORAGE_KEY = 'cumpa_auth_token';
 const TOKEN_KEY = AUTH_TOKEN_STORAGE_KEY;
 
@@ -51,7 +47,6 @@ export const storage = {
     try {
       localStorage.removeItem(key);
     } catch {
-      // Ignore
     }
   },
 };

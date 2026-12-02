@@ -1,11 +1,11 @@
 import { Request, Response, NextFunction } from "express";
-import animalsService from "./animals.service";
+import animalsService, { FilterAnimalsQuery } from "./animals.service";
 import { AnimalStatus } from "@prisma/client";
 
 export class AnimalsController {
   async getAnimals(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const result = await animalsService.getAnimals(req.query as any);
+      const result = await animalsService.getAnimals(req.query as FilterAnimalsQuery);
       res.status(200).json(result);
     } catch (error) {
       next(error);

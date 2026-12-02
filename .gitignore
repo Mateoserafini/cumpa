@@ -8,6 +8,7 @@ dist/
 dist-ssr/
 build/
 *.local
+*.tsbuildinfo
 
 # Logs
 logs/
@@ -46,6 +47,3 @@ Thumbs.db
 AgentActivity/
 AgentActivity/db-seed-demo/
 db-seed-demo/
-
-# Suite de tests locales del backend (solo locales, nunca a Git)
-server/test/

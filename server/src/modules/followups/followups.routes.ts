@@ -8,16 +8,15 @@ import {
 import { validateRequest } from "../../middlewares/validateRequest.middleware";
 import { authenticateToken } from "../../middlewares/auth.middleware";
 import { uploadImages, verifyFileSignatures } from "../../config/cloudinary.config";
+import { userActionRateLimit } from "../../middlewares/rateLimiter.middleware";
 
 const router = Router();
+const followUpReportRateLimit = userActionRateLimit("followup-report", 20);
 
-// Listado de seguimientos donde soy adoptante
 router.get("/as-adopter", authenticateToken, followUpsController.getAsAdopter);
 
-// Listado de seguimientos donde soy tutor publicador
 router.get("/as-guardian", authenticateToken, followUpsController.getAsGuardian);
 
-// Detalle del expediente y cronograma de 6 meses
 router.get(
   "/:id",
   authenticateToken,
@@ -26,10 +25,10 @@ router.get(
   followUpsController.getFollowUpById
 );
 
-// Carga obligatoria del reporte fotográfico mensual por parte del adoptante
 router.post(
   "/:followUpId/report/:monthNumber",
   authenticateToken,
+  followUpReportRateLimit,
   uploadImages.single("image"),
   verifyFileSignatures("image"),
   submitReportValidation,
@@ -37,7 +36,6 @@ router.post(
   followUpsController.submitMonthlyReport
 );
 
-// Revisión y conformidad por parte del tutor rescatista
 router.patch(
   "/report/:reportId/review",
   authenticateToken,

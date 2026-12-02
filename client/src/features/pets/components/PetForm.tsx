@@ -179,7 +179,6 @@ export const PetForm: React.FC<PetFormProps> = ({
     };
 
     try {
-      // Nunca crear una publicación nueva por error si falta el id en modo edición
       if (isEditMode && !animalId) {
         throw new Error('No se encontró la publicación a editar. Volvé a "Mis Publicaciones" e intentá nuevamente.');
       }
@@ -269,7 +268,6 @@ export const PetForm: React.FC<PetFormProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8" noValidate>
-      {/* Alerta de Error */}
       {errorMessage && (
         <Alert
           variant="error"
@@ -280,7 +278,6 @@ export const PetForm: React.FC<PetFormProps> = ({
         </Alert>
       )}
 
-      {/* SECCIÓN 1: FOTOGRAFÍAS (solo en alta) */}
       {!isEditMode && (
         <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
@@ -312,7 +309,6 @@ export const PetForm: React.FC<PetFormProps> = ({
         </div>
       )}
 
-      {/* SECCIÓN 2: DATOS BÁSICOS */}
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-6">
         <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
           <div className="w-8 h-8 rounded-lg bg-warm-100 text-warm-700 flex items-center justify-center">
@@ -341,7 +337,6 @@ export const PetForm: React.FC<PetFormProps> = ({
             required
           />
 
-          {/* Especie */}
           <div className="flex flex-col gap-1.5 text-left">
             <label
               htmlFor="species"
@@ -373,7 +368,6 @@ export const PetForm: React.FC<PetFormProps> = ({
             disabled={isSubmitting}
           />
 
-          {/* Sexo */}
           <div className="flex flex-col gap-1.5 text-left">
             <label
               htmlFor="sex"
@@ -394,7 +388,6 @@ export const PetForm: React.FC<PetFormProps> = ({
             </select>
           </div>
 
-          {/* Tamaño */}
           <div className="flex flex-col gap-1.5 text-left">
             <label
               htmlFor="size"
@@ -416,7 +409,6 @@ export const PetForm: React.FC<PetFormProps> = ({
             </select>
           </div>
 
-          {/* Categoría de Edad */}
           <div className="flex flex-col gap-1.5 text-left">
             <label
               htmlFor="ageCategory"
@@ -455,7 +447,6 @@ export const PetForm: React.FC<PetFormProps> = ({
             disabled={isSubmitting}
           />
 
-          {/* Modalidad */}
           <div className="flex flex-col gap-1.5 text-left">
             <label
               htmlFor="modality"
@@ -479,7 +470,6 @@ export const PetForm: React.FC<PetFormProps> = ({
         </div>
       </div>
 
-      {/* SECCIÓN 3: UBICACIÓN GEOGRÁFICA */}
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-4">
         <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
           <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
@@ -520,7 +510,6 @@ export const PetForm: React.FC<PetFormProps> = ({
         </div>
       </div>
 
-      {/* SECCIÓN 4: HISTORIA Y PERSONALIDAD */}
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-4">
         <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
           <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
@@ -565,7 +554,6 @@ export const PetForm: React.FC<PetFormProps> = ({
         </div>
       </div>
 
-      {/* SECCIÓN 5: SALUD Y CUIDADOS ESPECIALES */}
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-5">
         <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
           <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
@@ -656,7 +644,6 @@ export const PetForm: React.FC<PetFormProps> = ({
         />
       </div>
 
-      {/* BOTÓN DE ENVÍO */}
       <div className="flex items-center justify-end gap-3 pt-4">
         <Button
           type="button"

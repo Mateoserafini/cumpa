@@ -4,7 +4,6 @@ import { Mail, ShieldAlert, MessageSquare, CheckCircle2, KeyRound, Send } from '
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
-/** Casilla de soporte. La plataforma aún no tiene un endpoint de contacto: se usa el correo del usuario. */
 export const SUPPORT_EMAIL = 'soporte@cumpa.org';
 
 export function buildSupportMailto(params: { name: string; email: string; subject: string; message: string }): string {
@@ -50,7 +49,6 @@ export const ContactPage: React.FC = () => {
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
-    // Se abre la aplicación de correo del usuario con el mensaje ya redactado
     const href = buildSupportMailto({ name, email, subject, message });
     setMailtoHref(href);
     setSubmitted(true);
@@ -72,7 +70,6 @@ export const ContactPage: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Columna izquierda: Canales y Alerta de Seguridad */}
         <div className="lg:col-span-5 space-y-5">
           <div className="bg-rose-50/80 border border-rose-200 rounded-2xl p-6 space-y-3">
             <div className="flex items-center gap-2.5">
@@ -126,7 +123,6 @@ export const ContactPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Columna derecha: Formulario de consulta */}
         <div className="lg:col-span-7">
           <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs">
             <div className="flex items-center gap-2.5 pb-4 mb-6 border-b border-slate-100">

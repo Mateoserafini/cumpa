@@ -19,6 +19,19 @@ interface PetCatalogProps {
   onResetFilters?: () => void;
 }
 
+function buildPaginationItems(page: number, totalPages: number): Array<number | 'ellipsis'> {
+  const start = Math.max(2, page - 2);
+  const end = Math.min(totalPages - 1, page + 2);
+  const items: Array<number | 'ellipsis'> = [1];
+
+  if (start > 2) items.push('ellipsis');
+  for (let p = start; p <= end; p++) items.push(p);
+  if (end < totalPages - 1) items.push('ellipsis');
+  if (totalPages > 1) items.push(totalPages);
+
+  return items;
+}
+
 export const PetCatalog: React.FC<PetCatalogProps> = ({
   animals,
   isLoading,
@@ -26,7 +39,6 @@ export const PetCatalog: React.FC<PetCatalogProps> = ({
   onPageChange,
   onResetFilters,
 }) => {
-  // Skeleton Loader mientras carga
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -56,7 +68,6 @@ export const PetCatalog: React.FC<PetCatalogProps> = ({
     );
   }
 
-  // Estado Vacío cuando no hay resultados
   if (animals.length === 0) {
     return (
       <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center max-w-lg mx-auto shadow-xs my-8">
@@ -84,10 +95,8 @@ export const PetCatalog: React.FC<PetCatalogProps> = ({
     );
   }
 
-  // Grilla de Mascotas y Controles de Paginación
   return (
     <div className="space-y-8">
-      {/* Resumen de Resultados */}
       <div className="flex items-center justify-between text-xs sm:text-sm text-slate-500">
         <span>
           Mostrando <strong className="text-slate-800">{animals.length}</strong> de{' '}
@@ -99,16 +108,14 @@ export const PetCatalog: React.FC<PetCatalogProps> = ({
         </span>
       </div>
 
-      {/* Grilla Responsiva */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
         {animals.map((animal, index) => (
             <PetCard key={animal.id} animal={animal} priority={index < 4} />
           ))}
       </div>
 
-      {/* Barra de Paginación */}
       {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 pt-6 border-t border-slate-200">
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-6 border-t border-slate-200">
           <Button
             variant="outline"
             size="sm"
@@ -119,24 +126,34 @@ export const PetCatalog: React.FC<PetCatalogProps> = ({
             Anterior
           </Button>
 
-          {/* Números de página */}
-          <div className="flex items-center gap-1 mx-2">
-            {Array.from({ length: pagination.totalPages }).map((_, index) => {
-              const pageNumber = index + 1;
-              const isCurrent = pageNumber === pagination.page;
+          <div className="flex flex-wrap items-center justify-center gap-1 mx-2">
+            {buildPaginationItems(pagination.page, pagination.totalPages).map((item, index) => {
+              if (item === 'ellipsis') {
+                return (
+                  <span
+                    key={`ellipsis-${index}`}
+                    aria-hidden="true"
+                    className="px-1.5 text-xs font-semibold text-slate-400 select-none"
+                  >
+                    ...
+                  </span>
+                );
+              }
 
+              const isCurrent = item === pagination.page;
               return (
                 <button
-                  key={pageNumber}
+                  key={item}
                   type="button"
-                  onClick={() => onPageChange(pageNumber)}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  onClick={() => onPageChange(item)}
                   className={`w-8 h-8 rounded-lg text-xs font-semibold transition ${
                     isCurrent
                       ? 'bg-brand-600 text-white shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  {pageNumber}
+                  {item}
                 </button>
               );
             })}

@@ -3,14 +3,7 @@ import { ENDPOINTS } from '@/services/endpoints';
 import type { FollowUpItem } from '../types/tracking.types';
 import { compressImage, UPLOAD_TIMEOUT_MS } from '@/utils/imageCompression';
 
-/**
- * Servicio para consulta y supervisión de expedientes de seguimiento post-adopción.
- */
 export const trackingService = {
-  /**
-   * Obtiene los expedientes donde el usuario en sesión es tutor/publicador supervisor.
-   * Endpoint: GET /api/followups/as-guardian
-   */
   async getAsGuardian(signal?: AbortSignal): Promise<FollowUpItem[]> {
     const response = await apiClient.get<FollowUpItem[]>(
       ENDPOINTS.FOLLOW_UPS.AS_GUARDIAN,
@@ -19,10 +12,6 @@ export const trackingService = {
     return response.data;
   },
 
-  /**
-   * Obtiene los expedientes donde el usuario en sesión es el adoptante adjudicado.
-   * Endpoint: GET /api/followups/as-adopter
-   */
   async getAsAdopter(signal?: AbortSignal): Promise<FollowUpItem[]> {
     const response = await apiClient.get<FollowUpItem[]>(
       ENDPOINTS.FOLLOW_UPS.AS_ADOPTER,
@@ -31,10 +20,6 @@ export const trackingService = {
     return response.data;
   },
 
-  /**
-   * Obtiene el detalle individual de un expediente y su cronograma mensual.
-   * Endpoint: GET /api/followups/:id
-   */
   async getFollowUpById(id: string): Promise<FollowUpItem> {
     const response = await apiClient.get<FollowUpItem>(
       ENDPOINTS.FOLLOW_UPS.DETAIL(id)
@@ -42,10 +27,6 @@ export const trackingService = {
     return response.data;
   },
 
-  /**
-   * Carga la fotografía y notas del reporte mensual correspondiente por parte del adoptante.
-   * Endpoint: POST /api/followups/:followUpId/report/:monthNumber
-   */
   async submitMonthlyReport(
     followUpId: string,
     monthNumber: number,
@@ -69,10 +50,6 @@ export const trackingService = {
     return response.data;
   },
 
-  /**
-   * Registra el dictamen de revisión del tutor sobre un reporte mensual.
-   * Endpoint: PATCH /api/followups/report/:reportId/review
-   */
   async reviewReport(
     reportId: string,
     reviewedByGuardian: boolean,

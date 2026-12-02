@@ -1,7 +1,3 @@
-/**
- * Tests de regresión de la auditoría en el frontend: subidas, OAuth, contacto,
- * postulaciones, panel de admin, configuración y sesión.
- */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -91,7 +87,7 @@ describe('Login con Google: nonce anti login-CSRF y token en el fragmento', () =
     expect(nonce).toMatch(/^[a-f0-9]{48}$/);
     expect(url.searchParams.get('nonce')).toBe(nonce);
     expect(url.searchParams.get('role')).toBe('INSTITUCION');
-    expect(buildGoogleAuthUrl()).not.toContain(nonce!); // cada intento genera uno nuevo
+    expect(buildGoogleAuthUrl()).not.toContain(nonce!);
   });
 
   it('consumeOAuthNonce solo acepta el nonce propio y es de un solo uso', () => {
@@ -217,6 +213,32 @@ describe('Postulación: datos de vivienda declarados, nunca asumidos', () => {
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('limpia isSuccess al cerrar desde Ver Mis Solicitudes (handleClose uniforme)', async () => {
+    vi.doMock('@/hooks/useAuth', () => ({ useAuth: () => mockUseAuth() }));
+    const { AdoptionModal } = await import('@/features/adoptions/components/AdoptionModal');
+    const { adoptionService } = await import('@/features/adoptions/services/adoptionService');
+    vi.mocked(adoptionService.apply).mockResolvedValueOnce({ message: 'ok', requestId: 'r1', status: 'PENDIENTE' } as never);
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <MemoryRouter>
+        <AdoptionModal isOpen onClose={onClose} animalId="a1" animalName="Luna" defaultModality="ADOPCION_DEFINITIVA" publisherId="p1" />
+      </MemoryRouter>
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Mensaje y Motivación/i), 'Tengo mucho tiempo y amor para darle a Luna.');
+    await user.click(screen.getByRole('button', { name: /Enviar Postulación/i }));
+    await waitFor(() => expect(screen.getByText(/¡Postulación enviada!/i)).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: /Ver Mis Solicitudes/i }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <MemoryRouter>
+        <AdoptionModal isOpen onClose={onClose} animalId="a1" animalName="Luna" defaultModality="ADOPCION_DEFINITIVA" publisherId="p1" />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('button', { name: /Enviar Postulación/i })).toBeInTheDocument();
   });
 });
 

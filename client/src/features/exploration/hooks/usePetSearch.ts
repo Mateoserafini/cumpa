@@ -21,7 +21,6 @@ export const usePetSearch = (options: UsePetSearchOptions = {}) => {
   const { initialFilters = {}, autoFetch = true } = options;
 
   const initialQuery: PetQueryParams = { page: 1, limit: 12, ...initialFilters };
-  // Si la página de inicio ya precargó el catálogo, se muestra al instante sin skeleton
   const [prefetched] = useState(() => (autoFetch ? explorationService.peekAnimals(initialQuery) : null));
 
   const [animals, setAnimals] = useState<AnimalSummary[]>(prefetched?.data ?? []);
@@ -37,10 +36,7 @@ export const usePetSearch = (options: UsePetSearchOptions = {}) => {
 
   const [filters, setFiltersState] = useState<PetQueryParams>(initialQuery);
 
-  // Referencia para evitar actualizar estado si el componente se desmonta
   const isMountedRef = useRef(true);
-  // Identificador de la última petición: las respuestas de peticiones anteriores se descartan
-  // (si el usuario cambia rápido de filtro o página, una respuesta lenta no pisa a la nueva)
   const latestRequestRef = useRef(0);
 
   useEffect(() => {
@@ -95,7 +91,6 @@ export const usePetSearch = (options: UsePetSearchOptions = {}) => {
     [filters]
   );
 
-  // Carga inicial (se omite si los datos ya venían precargados)
   const didInitialFetch = useRef(false);
   useEffect(() => {
     if (!autoFetch || didInitialFetch.current) return;
@@ -116,7 +111,7 @@ export const usePetSearch = (options: UsePetSearchOptions = {}) => {
       const merged: PetQueryParams = {
         ...filters,
         ...newFilters,
-        page: 1, // Reiniciar a la primera página al aplicar nuevos filtros
+        page: 1,
       };
       setFiltersState(merged);
       void fetchAnimals(merged, true);

@@ -1,6 +1,12 @@
 import prisma from "../../config/prisma";
 import { HttpError } from "../../middlewares/errorHandler.middleware";
-import { uploadToCloudinary, resolveDocumentUrl } from "../../config/cloudinary.config";
+import {
+  uploadToCloudinary,
+  deleteFromCloudinary,
+  extractPrivateDocument,
+  resolveDocumentUrl,
+  UploadResult,
+} from "../../config/cloudinary.config";
 import { validateCuit } from "../../utils/cuitValidator";
 import { VerificationStatus, Role } from "@prisma/client";
 
@@ -31,9 +37,6 @@ export interface InstitutionalVerificationInput {
 }
 
 export class UsersService {
-  /**
-   * Obtiene los datos del perfil del usuario autenticado
-   */
   async getProfile(userId: string) {
     const user = await prisma.user.findFirst({
       where: { id: userId, deletedAt: null },
@@ -80,9 +83,6 @@ export class UsersService {
     };
   }
 
-  /**
-   * Actualiza la información personal de contacto del perfil
-   */
   async updateProfile(userId: string, data: UpdateProfileInput) {
     const user = await prisma.user.findFirst({
       where: { id: userId, deletedAt: null },
@@ -122,9 +122,6 @@ export class UsersService {
     };
   }
 
-  /**
-   * Presentación de solicitud de verificación de personería institucional con CUIT
-   */
   async submitInstitutionalVerification(
     userId: string,
     userRole: Role,
@@ -145,7 +142,6 @@ export class UsersService {
 
     const cleanCuit = validation.cleanCuit;
 
-    // Verificar si el CUIT ya pertenece a otra cuenta institucional
     const existingCuit = await prisma.institutionalProfile.findFirst({
       where: {
         cuit: cleanCuit,
@@ -158,7 +154,6 @@ export class UsersService {
       throw new HttpError(409, "El CUIT ingresado ya se encuentra registrado por otra institución.");
     }
 
-    // Verificación de estado previo de habilitación (antes de subir nada, para no dejar archivos huérfanos)
     const existingProfile = await prisma.institutionalProfile.findUnique({
       where: { userId },
     });
@@ -179,44 +174,68 @@ export class UsersService {
       }
     }
 
-    // Subir comprobante como documento PRIVADO: solo se accede con URL firmada temporal
-    let documentUrl: string | undefined;
+    if (!documentFile && !existingProfile?.documentUrl) {
+      throw new HttpError(
+        400,
+        "Debe adjuntar la constancia documental respaldatoria (CUIT o personería jurídica) en formato PDF o imagen."
+      );
+    }
+
+    let uploadedDocument: UploadResult | undefined;
     if (documentFile) {
-      const uploadRes = await uploadToCloudinary(
+      uploadedDocument = await uploadToCloudinary(
         documentFile.buffer,
         "cumpa/documentos_cuit",
         undefined,
         { private: true }
       );
-      documentUrl = uploadRes.url;
     }
+    const documentUrl = uploadedDocument?.url;
 
     let profile;
-    if (existingProfile) {
-      profile = await prisma.institutionalProfile.update({
-        where: { userId },
-        data: {
-          legalName: data.legalName,
-          cuit: cleanCuit,
-          websiteUrl: data.websiteUrl ?? existingProfile.websiteUrl,
-          instagramUrl: data.instagramUrl ?? existingProfile.instagramUrl,
-          documentUrl: documentUrl ?? existingProfile.documentUrl,
-          verificationStatus: VerificationStatus.PENDIENTE,
-          verificationNotes: null,
-        },
-      });
-    } else {
-      profile = await prisma.institutionalProfile.create({
-        data: {
-          userId,
-          legalName: data.legalName,
-          cuit: cleanCuit,
-          websiteUrl: data.websiteUrl,
-          instagramUrl: data.instagramUrl,
-          documentUrl: documentUrl || null,
-          verificationStatus: VerificationStatus.PENDIENTE,
-        },
-      });
+    try {
+      if (existingProfile) {
+        profile = await prisma.institutionalProfile.update({
+          where: { userId },
+          data: {
+            legalName: data.legalName,
+            cuit: cleanCuit,
+            websiteUrl: data.websiteUrl ?? existingProfile.websiteUrl,
+            instagramUrl: data.instagramUrl ?? existingProfile.instagramUrl,
+            documentUrl: documentUrl ?? existingProfile.documentUrl,
+            verificationStatus: VerificationStatus.PENDIENTE,
+            verificationNotes: null,
+          },
+        });
+      } else {
+        profile = await prisma.institutionalProfile.create({
+          data: {
+            userId,
+            legalName: data.legalName,
+            cuit: cleanCuit,
+            websiteUrl: data.websiteUrl,
+            instagramUrl: data.instagramUrl,
+            documentUrl: documentUrl || null,
+            verificationStatus: VerificationStatus.PENDIENTE,
+          },
+        });
+      }
+    } catch (err) {
+      if (uploadedDocument) {
+        await deleteFromCloudinary(uploadedDocument.publicId, { private: true }).catch(() => {});
+      }
+      throw err;
+    }
+
+    if (
+      uploadedDocument &&
+      existingProfile?.documentUrl &&
+      existingProfile.documentUrl !== uploadedDocument.url
+    ) {
+      const previousDoc = extractPrivateDocument(existingProfile.documentUrl);
+      if (previousDoc) {
+        await deleteFromCloudinary(previousDoc.publicId, { private: true }).catch(() => {});
+      }
     }
 
     return {
@@ -226,9 +245,6 @@ export class UsersService {
     };
   }
 
-  /**
-   * Consulta del estado de verificación de personería legal
-   */
   async getInstitutionalStatus(userId: string) {
     const profile = await prisma.institutionalProfile.findUnique({
       where: { userId },

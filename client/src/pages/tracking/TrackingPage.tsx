@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { trackingService } from '@/features/tracking/services/trackingService';
 import { TrackingTimeline } from '@/features/tracking/components/TrackingTimeline';
 import { Spinner } from '@/components/ui/Spinner';
@@ -10,13 +10,14 @@ import type { FollowUpItem } from '@/features/tracking/types/tracking.types';
 
 export const TrackingPage: React.FC = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'GUARDIAN' | 'ADOPTER'>('GUARDIAN');
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<'GUARDIAN' | 'ADOPTER'>(() =>
+    searchParams.get('tab')?.toLowerCase() === 'adopter' ? 'ADOPTER' : 'GUARDIAN'
+  );
   const [followUps, setFollowUps] = useState<FollowUpItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Petición en curso: al cambiar de pestaña se cancela la anterior para que sus datos
-  // (por ejemplo, los expedientes como tutor) no aparezcan en la otra pestaña.
   const controllerRef = useRef<AbortController | null>(null);
 
   const fetchFollowUps = useCallback(async () => {
@@ -59,7 +60,6 @@ export const TrackingPage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* Encabezado Principal */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-xs font-semibold uppercase tracking-wider mb-2">
@@ -73,7 +73,6 @@ export const TrackingPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Tarjetas KPI Rápido */}
         <div className="flex items-center gap-2">
           <div className="px-4 py-2 rounded-2xl bg-white border border-slate-200/80 shadow-xs text-center">
             <span className="text-[11px] font-semibold text-slate-400 block uppercase">
@@ -98,7 +97,6 @@ export const TrackingPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Selector de Pestañas: Como Tutor vs Como Adoptante */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
         <button
           type="button"
@@ -132,7 +130,6 @@ export const TrackingPage: React.FC = () => {
         </Alert>
       )}
 
-      {/* Estados de Carga o Vacío */}
       {isLoading ? (
         <div className="min-h-[40vh] flex flex-col items-center justify-center p-8 gap-3">
           <Spinner size="xl" variant="brand" />
@@ -164,7 +161,6 @@ export const TrackingPage: React.FC = () => {
           </Button>
         </div>
       ) : (
-        /* Lista de Expedientes con Timeline */
         <div className="space-y-8">
           {followUps.map((followUp) => (
             <TrackingTimeline

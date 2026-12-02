@@ -30,10 +30,6 @@ const reportWithParticipants = {
 
 type ReportWithParticipants = Prisma.FollowUpReportGetPayload<{ include: typeof reportWithParticipants }>;
 
-/**
- * Recorre en lotes los reportes que cumplen `where` (excluyendo los ya procesados en esta
- * ejecución) hasta agotarlos o consumir el presupuesto de tiempo.
- */
 async function forEachInBatches(
   where: Prisma.FollowUpReportWhereInput,
   startedAt: number,
@@ -62,16 +58,6 @@ function assertSent(res: EmailResponse): void {
   }
 }
 
-/**
- * Ejecuta el control diario de mora y escalamiento de incumplimientos:
- * 1. Reportes PENDIENTE vencidos → ATRASADO; FollowUp ACTIVO → EN_MORA.
- * 2. Reportes ATRASADO con más de 14 días → INCUMPLIDO; FollowUp → ALERTA_DISPARADA.
- * 3. Envío de alertas pendientes (mora y críticas) al tutor, con reclamo previo e idempotente.
- * 4. Cierre de seguimientos vencidos sin reportes pendientes.
- *
- * Los cambios de estado usan UPDATE condicionados: si el cron se ejecuta dos veces en paralelo,
- * cada transición y cada email ocurren una sola vez. Un email fallido se reintenta al día siguiente.
- */
 export async function runFollowUpBreachAlertJob(): Promise<FollowUpBreachAlertJobResult> {
   console.log("⏰ [Cron] Ejecutando control diario de mora y escalamiento de incumplimientos...");
   const startedAt = Date.now();
@@ -87,9 +73,9 @@ export async function runFollowUpBreachAlertJob(): Promise<FollowUpBreachAlertJo
   const activeFollowUpFilter: Prisma.FollowUpWhereInput = {
     deletedAt: null,
     status: { not: FollowUpStatus.COMPLETADO },
+    animal: { deletedAt: null },
   };
 
-  // 1. Mora inicial (reportes que recién vencieron)
   await forEachInBatches(
     { status: ReportStatus.PENDIENTE, dueDate: { lt: now }, followUp: activeFollowUpFilter },
     startedAt,
@@ -102,7 +88,6 @@ export async function runFollowUpBreachAlertJob(): Promise<FollowUpBreachAlertJo
         if (claimed.count === 0) return;
         overdueMarked += 1;
 
-        // Solo pasa a EN_MORA si estaba ACTIVO (nunca degradar desde ALERTA_DISPARADA)
         await prisma.followUp.updateMany({
           where: { id: report.followUpId, status: FollowUpStatus.ACTIVO },
           data: { status: FollowUpStatus.EN_MORA },
@@ -114,7 +99,6 @@ export async function runFollowUpBreachAlertJob(): Promise<FollowUpBreachAlertJo
     }
   );
 
-  // 2. Escalamiento crítico: atrasados con más de 14 días sin regularizar
   await forEachInBatches(
     { status: ReportStatus.ATRASADO, dueDate: { lt: fourteenDaysAgo }, followUp: activeFollowUpFilter },
     startedAt,
@@ -143,7 +127,6 @@ export async function runFollowUpBreachAlertJob(): Promise<FollowUpBreachAlertJo
     guardian: { deletedAt: null },
   };
 
-  // 3a. Alertas de mora pendientes de envío
   await forEachInBatches(
     { status: ReportStatus.ATRASADO, alertSentAt: null, followUp: notifiableFollowUp },
     startedAt,
@@ -174,7 +157,6 @@ export async function runFollowUpBreachAlertJob(): Promise<FollowUpBreachAlertJo
     }
   );
 
-  // 3b. Alertas críticas pendientes de envío
   await forEachInBatches(
     { status: ReportStatus.INCUMPLIDO, criticalAlertSentAt: null, followUp: notifiableFollowUp },
     startedAt,
@@ -205,10 +187,14 @@ export async function runFollowUpBreachAlertJob(): Promise<FollowUpBreachAlertJo
     }
   );
 
-  // 4. Cierre de seguimientos vencidos cuyos reportes ya están todos resueltos
   try {
     const expired = await prisma.followUp.findMany({
-      where: { deletedAt: null, status: { in: OPEN_FOLLOWUP_STATUSES }, endDate: { lt: now } },
+      where: {
+        deletedAt: null,
+        status: { in: OPEN_FOLLOWUP_STATUSES },
+        endDate: { lt: now },
+        animal: { deletedAt: null },
+      },
       include: { reports: { select: { status: true } } },
       take: 200,
     });
@@ -237,9 +223,6 @@ export async function runFollowUpBreachAlertJob(): Promise<FollowUpBreachAlertJo
   return { overdueMarked, criticalEscalated, alertsSent, followUpsClosed, failed };
 }
 
-/**
- * Job diario a las 00:05 hs (America/Argentina/Buenos_Aires) para entornos con proceso persistente.
- */
 export function startFollowUpBreachAlertJob(): void {
   cron.schedule(
     "5 0 * * *",

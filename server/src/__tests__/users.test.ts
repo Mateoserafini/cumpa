@@ -7,7 +7,6 @@ import { db } from "./mockDb";
 
 describe("Users & Profiles Integration Tests (/api/users)", () => {
   beforeEach(() => {
-    // db is automatically reset in setup.ts
   });
 
   describe("GET /api/users/profile", () => {
@@ -71,7 +70,7 @@ describe("Users & Profiles Integration Tests (/api/users)", () => {
         .put("/api/users/profile")
         .set("Authorization", `Bearer ${token}`)
         .send({
-          name: "A", // Menos de 2 caracteres
+          name: "A",
         });
 
       expect(res.status).toBe(400);
@@ -102,7 +101,7 @@ describe("Users & Profiles Integration Tests (/api/users)", () => {
         .post("/api/users/institutional-verification")
         .set("Authorization", `Bearer ${token}`)
         .field("legalName", "Refugio Patitas")
-        .field("cuit", "30-11111111-9"); // Inválido (debe terminar en 8)
+        .field("cuit", "30-11111111-9");
 
       expect(res.status).toBe(400);
     });
@@ -128,11 +127,9 @@ describe("Users & Profiles Integration Tests (/api/users)", () => {
     });
 
     it("debe rechazar con 409 si el CUIT ya se encuentra registrado por otra institución", async () => {
-      // Institución A ya tiene ese CUIT
       const userA = await seedUser({ role: Role.INSTITUCION });
       seedInstitutionalProfile(userA.id, { cuit: "30111111118" });
 
-      // Institución B intenta registrar el mismo CUIT
       const userB = await seedUser({ role: Role.INSTITUCION });
       const tokenB = generateTestToken(userB);
 

@@ -16,7 +16,6 @@ import {
 } from "@prisma/client";
 import { AuthUser } from "../../types";
 
-/** Estados visibles para cualquier visitante en la ficha pública. */
 export const PUBLIC_ANIMAL_STATUSES: AnimalStatus[] = [
   AnimalStatus.DISPONIBLE,
   AnimalStatus.EN_PROCESO,
@@ -42,6 +41,78 @@ export interface FilterAnimalsQuery {
   province?: string;
   city?: string;
   search?: string;
+  vaccinated?: string | boolean;
+  dewormed?: string | boolean;
+  castrated?: string | boolean;
+}
+
+export interface CancelledApplicant {
+  email: string;
+  name: string;
+  reason: string;
+}
+
+export async function cancelActiveAnimalApplications(
+  tx: Prisma.TransactionClient,
+  animalId: string,
+  reason: string
+): Promise<CancelledApplicant[]> {
+  const active = await tx.adoptionRequest.findMany({
+    where: { animalId, status: { in: ACTIVE_REQUEST_STATUSES }, deletedAt: null },
+    include: { applicant: { select: { name: true, email: true } } },
+  });
+  if (active.length === 0) return [];
+
+  await tx.adoptionRequest.updateMany({
+    where: { animalId, status: { in: ACTIVE_REQUEST_STATUSES } },
+    data: { status: RequestStatus.CANCELADA, rejectionReason: reason },
+  });
+
+  return active
+    .filter((r) => r.applicant?.email)
+    .map((r) => ({ email: r.applicant.email, name: r.applicant.name, reason }));
+}
+
+export async function notifyCancelledApplicants(
+  applicants: CancelledApplicant[],
+  animalName: string
+): Promise<void> {
+  if (applicants.length === 0) return;
+  await Promise.allSettled(
+    applicants.map((a) =>
+      emailService.sendApplicationStatusChangeNotice(
+        a.email,
+        a.name,
+        animalName,
+        RequestStatus.CANCELADA,
+        a.reason
+      )
+    )
+  );
+}
+
+export async function softDeleteAnimalCascade(
+  tx: Prisma.TransactionClient,
+  animalId: string,
+  cancellationReason: string
+): Promise<CancelledApplicant[]> {
+  const now = new Date();
+  await tx.animal.update({
+    where: { id: animalId },
+    data: { deletedAt: now },
+  });
+  await tx.followUp.updateMany({
+    where: {
+      animalId,
+      deletedAt: null,
+      status: { in: ACTIVE_FOLLOWUP_STATUSES },
+    },
+    data: {
+      deletedAt: now,
+      status: FollowUpStatus.COMPLETADO,
+    },
+  });
+  return cancelActiveAnimalApplications(tx, animalId, cancellationReason);
 }
 
 export interface CreateAnimalDto {
@@ -65,9 +136,6 @@ export interface CreateAnimalDto {
 }
 
 export class AnimalsService {
-  /**
-   * Catálogo paginado con filtros facetados
-   */
   async getAnimals(query: FilterAnimalsQuery) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(query.limit) || 12));
@@ -76,7 +144,6 @@ export class AnimalsService {
     const where: Prisma.AnimalWhereInput = {
       deletedAt: null,
       status: { in: [AnimalStatus.DISPONIBLE, AnimalStatus.EN_PROCESO] },
-      // Las publicaciones de cuentas dadas de baja o sancionadas no se muestran
       publisher: { deletedAt: null },
     };
 
@@ -84,13 +151,21 @@ export class AnimalsService {
     if (query.sex) where.sex = query.sex;
     if (query.size) where.size = query.size;
     if (query.ageCategory) where.ageCategory = query.ageCategory;
-    if (query.modality) where.modality = query.modality;
+    if (query.modality) {
+      where.modality =
+        query.modality === Modality.AMBAS
+          ? Modality.AMBAS
+          : { in: [query.modality, Modality.AMBAS] };
+    }
     if (query.province) {
       where.province = { contains: query.province, mode: "insensitive" };
     }
     if (query.city) {
       where.city = { contains: query.city, mode: "insensitive" };
     }
+    if (query.vaccinated === "true" || query.vaccinated === true) where.isVaccinated = true;
+    if (query.dewormed === "true" || query.dewormed === true) where.isDewormed = true;
+    if (query.castrated === "true" || query.castrated === true) where.isNeutered = true;
     if (query.search) {
       where.OR = [
         { name: { contains: query.search, mode: "insensitive" } },
@@ -109,7 +184,7 @@ export class AnimalsService {
         include: {
           images: {
             orderBy: { order: "asc" },
-            take: 1, // Foto principal para tarjeta
+            take: 1,
           },
           publisher: {
             select: {
@@ -160,9 +235,6 @@ export class AnimalsService {
     };
   }
 
-  /**
-   * Ficha técnica y galería completa de un animal
-   */
   async getAnimalById(id: string, viewer?: Pick<AuthUser, "id" | "role">) {
     const animal = await prisma.animal.findFirst({
       where: { id, deletedAt: null },
@@ -183,7 +255,6 @@ export class AnimalsService {
             institutionalProfile: {
               select: {
                 legalName: true,
-                cuit: true,
                 verificationStatus: true,
                 websiteUrl: true,
                 instagramUrl: true,
@@ -201,7 +272,6 @@ export class AnimalsService {
     const isOwner = viewer?.id === animal.publisherId;
     const isAdmin = viewer?.role === Role.ADMIN;
 
-    // Pausadas/canceladas o de cuentas sancionadas: solo las ven su dueño o un administrador
     const publisherBanned = Boolean((animal.publisher as { deletedAt?: Date | null }).deletedAt);
     if (!isOwner && !isAdmin && (!PUBLIC_ANIMAL_STATUSES.includes(animal.status) || publisherBanned)) {
       throw new HttpError(404, "Publicación del animal no encontrada o inactiva.");
@@ -213,9 +283,6 @@ export class AnimalsService {
     return { ...animal, publisher };
   }
 
-  /**
-   * Listado de animales publicados por el usuario actual
-   */
   async getMyPublications(userId: string) {
     const animals = await prisma.animal.findMany({
       where: {
@@ -243,9 +310,6 @@ export class AnimalsService {
     }));
   }
 
-  /**
-   * Alta de nueva publicación con subida de fotografías
-   */
   async createAnimal(
     publisherId: string,
     data: CreateAnimalDto,
@@ -256,7 +320,8 @@ export class AnimalsService {
     }
     const imagesToUpload: Array<{ url: string; publicId: string; isMain: boolean; order: number }> = [];
 
-    if (files && files.length > 0) {
+    let animal;
+    try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         const uploadResult = await uploadToCloudinary(file.buffer, "cumpa/animales", file.originalname);
@@ -267,50 +332,48 @@ export class AnimalsService {
           order: i,
         });
       }
-    }
 
-    let animal;
-    try {
       animal = await prisma.$transaction(async (tx) => {
-      const newAnimal = await tx.animal.create({
-        data: {
-          publisherId,
-          name: data.name,
-          species: data.species,
-          breed: data.breed,
-          sex: data.sex,
-          size: data.size,
-          ageCategory: data.ageCategory,
-          approximateAgeMonths: data.approximateAgeMonths ? Number(data.approximateAgeMonths) : null,
-          description: data.description,
-          healthDetails: data.healthDetails,
-          isNeutered: Boolean(data.isNeutered),
-          isVaccinated: Boolean(data.isVaccinated),
-          isDewormed: Boolean(data.isDewormed),
-          specialNeeds: Boolean(data.specialNeeds),
-          specialNeedsDescription: data.specialNeedsDescription,
-          modality: data.modality,
-          province: data.province,
-          city: data.city,
-          status: AnimalStatus.DISPONIBLE,
-        },
-      });
+        const newAnimal = await tx.animal.create({
+          data: {
+            publisherId,
+            name: data.name,
+            species: data.species,
+            breed: data.breed,
+            sex: data.sex,
+            size: data.size,
+            ageCategory: data.ageCategory,
+            approximateAgeMonths: data.approximateAgeMonths ? Number(data.approximateAgeMonths) : null,
+            description: data.description,
+            healthDetails: data.healthDetails,
+            isNeutered: Boolean(data.isNeutered),
+            isVaccinated: Boolean(data.isVaccinated),
+            isDewormed: Boolean(data.isDewormed),
+            specialNeeds: Boolean(data.specialNeeds),
+            specialNeedsDescription: data.specialNeedsDescription,
+            modality: data.modality,
+            province: data.province,
+            city: data.city,
+            status: AnimalStatus.DISPONIBLE,
+          },
+        });
 
-      await tx.animalImage.createMany({
-        data: imagesToUpload.map((img) => ({
-          animalId: newAnimal.id,
-          url: img.url,
-          publicId: img.publicId,
-          isMain: img.isMain,
-          order: img.order,
-        })),
-      });
+        await tx.animalImage.createMany({
+          data: imagesToUpload.map((img) => ({
+            animalId: newAnimal.id,
+            url: img.url,
+            publicId: img.publicId,
+            isMain: img.isMain,
+            order: img.order,
+          })),
+        });
 
-      return newAnimal;
-    });
+        return newAnimal;
+      });
     } catch (err) {
-      // Si falla la base, se eliminan las imágenes ya subidas para no dejar archivos huérfanos
-      await Promise.allSettled(imagesToUpload.map((img) => deleteFromCloudinary(img.publicId)));
+      if (imagesToUpload.length > 0) {
+        await Promise.allSettled(imagesToUpload.map((img) => deleteFromCloudinary(img.publicId)));
+      }
       throw err;
     }
 
@@ -324,9 +387,6 @@ export class AnimalsService {
     };
   }
 
-  /**
-   * Modificación de atributos de una publicación
-   */
   async updateAnimal(
     animalId: string,
     userId: string,
@@ -390,9 +450,6 @@ export class AnimalsService {
     };
   }
 
-  /**
-   * Cambio de estado operativo del animal
-   */
   async updateStatus(
     animalId: string,
     userId: string,
@@ -415,7 +472,6 @@ export class AnimalsService {
       throw new HttpError(409, "El estado de un animal adoptado lo gestiona el proceso de postulación.");
     }
 
-    // Fin de un tránsito temporario: el animal vuelve a estar disponible para adopción
     if (animal.status === AnimalStatus.EN_TRANSITO && status !== AnimalStatus.DISPONIBLE) {
       throw new HttpError(
         409,
@@ -433,7 +489,6 @@ export class AnimalsService {
       }
 
       if (animal.status === AnimalStatus.EN_TRANSITO) {
-        // Se cierra el seguimiento del tránsito: un nuevo adoptante tendrá su propio seguimiento
         await tx.followUp.updateMany({
           where: { animalId, status: { in: ACTIVE_FOLLOWUP_STATUSES }, deletedAt: null },
           data: { status: FollowUpStatus.COMPLETADO },
@@ -441,12 +496,12 @@ export class AnimalsService {
       }
 
       if (status === AnimalStatus.PAUSADA || status === AnimalStatus.CANCELADA) {
-        return this.cancelActiveApplications(tx, animalId, "La publicación fue pausada o cancelada por quien la publicó.");
+        return cancelActiveAnimalApplications(tx, animalId, "La publicación fue pausada o cancelada por quien la publicó.");
       }
       return [];
     });
 
-    await this.notifyCancelledApplicants(cancelledApplicants, animal.name);
+    await notifyCancelledApplicants(cancelledApplicants, animal.name);
 
     const updated = await prisma.animal.findFirst({ where: { id: animalId } });
 
@@ -457,9 +512,6 @@ export class AnimalsService {
     };
   }
 
-  /**
-   * Baja lógica (soft-delete) de la publicación
-   */
   async deleteAnimal(animalId: string, userId: string, userRole: Role) {
     const animal = await prisma.animal.findFirst({
       where: { id: animalId, deletedAt: null },
@@ -483,53 +535,15 @@ export class AnimalsService {
       );
     }
 
-    const cancelledApplicants = await prisma.$transaction(async (tx) => {
-      await tx.animal.update({
-        where: { id: animalId },
-        data: { deletedAt: new Date() },
-      });
-      return this.cancelActiveApplications(tx, animalId, "La publicación fue dada de baja.");
-    });
+    const cancelledApplicants = await prisma.$transaction((tx) =>
+      softDeleteAnimalCascade(tx, animalId, "La publicación fue dada de baja.")
+    );
 
-    await this.notifyCancelledApplicants(cancelledApplicants, animal.name);
+    await notifyCancelledApplicants(cancelledApplicants, animal.name);
 
     return {
       message: "Publicación eliminada correctamente (baja lógica).",
     };
-  }
-
-  /** Cancela las postulaciones activas de un animal y devuelve a quién hay que avisar. */
-  private async cancelActiveApplications(
-    tx: Prisma.TransactionClient,
-    animalId: string,
-    reason: string
-  ): Promise<Array<{ email: string; name: string; reason: string }>> {
-    const active = await tx.adoptionRequest.findMany({
-      where: { animalId, status: { in: ACTIVE_REQUEST_STATUSES }, deletedAt: null },
-      include: { applicant: { select: { name: true, email: true } } },
-    });
-    if (active.length === 0) return [];
-
-    await tx.adoptionRequest.updateMany({
-      where: { animalId, status: { in: ACTIVE_REQUEST_STATUSES } },
-      data: { status: RequestStatus.CANCELADA, rejectionReason: reason },
-    });
-
-    return active
-      .filter((r) => r.applicant?.email)
-      .map((r) => ({ email: r.applicant.email, name: r.applicant.name, reason }));
-  }
-
-  private async notifyCancelledApplicants(
-    applicants: Array<{ email: string; name: string; reason: string }>,
-    animalName: string
-  ): Promise<void> {
-    if (applicants.length === 0) return;
-    await Promise.allSettled(
-      applicants.map((a) =>
-        emailService.sendApplicationStatusChangeNotice(a.email, a.name, animalName, RequestStatus.CANCELADA, a.reason)
-      )
-    );
   }
 }
 

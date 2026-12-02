@@ -11,11 +11,8 @@ import {
 } from "@prisma/client";
 import { addDays, endOfDayAR } from "../../utils/dates";
 
-/** Estados de una postulación que todavía no fue resuelta. */
 export const ACTIVE_REQUEST_STATUSES: RequestStatus[] = [RequestStatus.PENDIENTE, RequestStatus.EN_REVISION];
-/** Estados de un animal que puede recibir postulaciones o ser adjudicado. */
 export const OPEN_ANIMAL_STATUSES: AnimalStatus[] = [AnimalStatus.DISPONIBLE, AnimalStatus.EN_PROCESO];
-/** Estados de un seguimiento que sigue en curso. */
 export const ACTIVE_FOLLOWUP_STATUSES: FollowUpStatus[] = [
   FollowUpStatus.ACTIVO,
   FollowUpStatus.EN_MORA,
@@ -44,9 +41,6 @@ export interface UpdateApplicationStatusInput {
 }
 
 export class ContactsService {
-  /**
-   * Registro y persistencia de postulación de adopción/tránsito
-   */
   async submitApplication(applicantId: string, data: SubmitApplicationInput) {
     const animal = await prisma.animal.findFirst({
       where: { id: data.animalId, deletedAt: null, publisher: { deletedAt: null } },
@@ -77,7 +71,6 @@ export class ContactsService {
       throw new HttpError(400, `Este animal solo se ofrece en modalidad ${animal.modality}.`);
     }
 
-    // Verificar si ya tiene una postulación activa
     const existingApplication = await prisma.adoptionRequest.findFirst({
       where: {
         animalId: data.animalId,
@@ -114,14 +107,12 @@ export class ContactsService {
       },
     });
     } catch (err: any) {
-      // Índice único parcial: doble envío simultáneo de la misma postulación
       if (err?.code === "P2002") {
         throw new HttpError(409, "Ya cuentas con una postulación activa en curso para este animal.");
       }
       throw err;
     }
 
-    // Despacho de correos transaccionales duales (await para entornos Serverless)
     if (applicant) {
       await Promise.allSettled([
         emailService
@@ -145,9 +136,6 @@ export class ContactsService {
     };
   }
 
-  /**
-   * Bandeja de postulaciones recibidas para un animal publicado
-   */
   async getApplicationsByAnimal(animalId: string, userId: string, userRole: Role) {
     const animal = await prisma.animal.findFirst({
       where: { id: animalId, deletedAt: null },
@@ -182,9 +170,55 @@ export class ContactsService {
     return applications;
   }
 
-  /**
-   * Historial de postulaciones emitidas por el usuario en sesión
-   */
+  async getReceivedApplications(publisherId: string) {
+    const applications = await prisma.adoptionRequest.findMany({
+      where: {
+        deletedAt: null,
+        animal: {
+          publisherId,
+          deletedAt: null,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      include: {
+        applicant: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            province: true,
+            city: true,
+            avatarUrl: true,
+            createdAt: true,
+          },
+        },
+        animal: {
+          select: {
+            id: true,
+            name: true,
+            species: true,
+            status: true,
+            province: true,
+            city: true,
+            images: {
+              where: { isMain: true },
+              select: { url: true },
+              take: 1,
+            },
+          },
+        },
+      },
+    });
+
+    return applications.map((app) => ({
+      ...app,
+      animal: {
+        ...app.animal,
+        mainImage: app.animal.images[0]?.url || null,
+      },
+    }));
+  }
+
   async getMyApplications(applicantId: string) {
     const applications = await prisma.adoptionRequest.findMany({
       where: { applicantId, deletedAt: null },
@@ -224,9 +258,6 @@ export class ContactsService {
     }));
   }
 
-  /**
-   * Dictamen de una postulación (Aprobación con creación de Follow-Up de 6 meses o Rechazo)
-   */
   async updateApplicationStatus(
     requestId: string,
     userId: string,
@@ -271,8 +302,6 @@ export class ContactsService {
     let followUpId: string | undefined;
     let cancelledApplicants: Array<{ email: string; name: string }> = [];
 
-    // Transacción atómica. Cada UPDATE está condicionado al estado esperado: si otra petición
-    // concurrente ya resolvió la postulación o adjudicó el animal, count === 0 y se aborta (409).
     await prisma.$transaction(async (tx) => {
       const requestUpdate = await tx.adoptionRequest.updateMany({
         where: { id: requestId, status: { in: ACTIVE_REQUEST_STATUSES }, deletedAt: null },
@@ -286,7 +315,6 @@ export class ContactsService {
         throw new HttpError(409, "La postulación ya fue resuelta por otra acción. Actualice la página.");
       }
 
-      // Pasar a revisión marca el animal como "en proceso" (sigue recibiendo postulaciones)
       if (data.status === RequestStatus.EN_REVISION) {
         await tx.animal.updateMany({
           where: { id: request.animalId, status: AnimalStatus.DISPONIBLE, deletedAt: null },
@@ -308,7 +336,6 @@ export class ContactsService {
         throw new HttpError(409, "El animal ya fue adjudicado a otra postulación.");
       }
 
-      // Cancelar las demás postulaciones activas del mismo animal (y avisar a esos postulantes)
       const otherActive = await tx.adoptionRequest.findMany({
         where: {
           animalId: request.animalId,
@@ -335,7 +362,6 @@ export class ContactsService {
         .map((r) => r.applicant)
         .filter((a): a is { id: string; name: string; email: string } => Boolean(a?.email));
 
-      // Un único seguimiento activo por animal (un tránsito finalizado deja su seguimiento cerrado)
       const activeFollowUp = await tx.followUp.findFirst({
         where: {
           animalId: request.animalId,
@@ -348,8 +374,6 @@ export class ContactsService {
         throw new HttpError(409, "El animal ya tiene un seguimiento activo en curso.");
       }
 
-      // Expediente de Seguimiento Post-Adopción de 6 meses (ADR-003).
-      // Los vencimientos se fijan al final del día (hora argentina) para que el plazo sea claro.
       const now = new Date();
       const endDate = endOfDayAR(addDays(now, FOLLOWUP_TOTAL_DAYS));
 
@@ -381,7 +405,6 @@ export class ContactsService {
       followUpId = newFollowUp.id;
     });
 
-    // Notificaciones (await para entornos Serverless). Un fallo de email no revierte la resolución.
     try {
       await emailService.sendApplicationStatusChangeNotice(
         request.applicant.email,

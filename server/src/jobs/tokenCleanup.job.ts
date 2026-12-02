@@ -8,10 +8,6 @@ export interface TokenCleanupJobResult {
   rateLimitRecordsPurged: number;
 }
 
-/**
- * Purgado nocturno: tokens de restablecimiento y de verificación vencidos, y contadores
- * de rate limiting que ya no están vigentes.
- */
 export async function runTokenCleanupJob(): Promise<TokenCleanupJobResult> {
   console.log("⏰ [Cron] Ejecutando purgado de tokens y contadores vencidos...");
   const now = new Date();
@@ -57,9 +53,6 @@ export async function runTokenCleanupJob(): Promise<TokenCleanupJobResult> {
   };
 }
 
-/**
- * Job diario a las 03:00 hs (misma cadencia que el cron nocturno de Vercel) (America/Argentina/Buenos_Aires) para entornos con proceso persistente.
- */
 export function startTokenCleanupJob(): void {
   cron.schedule(
     "0 3 * * *",

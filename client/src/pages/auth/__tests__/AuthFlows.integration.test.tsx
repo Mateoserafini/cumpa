@@ -79,7 +79,6 @@ describe('Auth Flows integration tests', () => {
       );
       expect(authService.resendVerification).toHaveBeenCalledWith('ana@cumpa.org');
 
-      // Second attempt succeeds -> must redirect to safe "/" rather than "//evil.com"
       vi.mocked(authService.login).mockResolvedValueOnce({
         token: 'ok-jwt',
         user: {
@@ -101,6 +100,79 @@ describe('Auth Flows integration tests', () => {
 
       await user.click(screen.getByRole('button', { name: /Iniciar Sesión/i }));
       await waitFor(() => expect(screen.getByText('Home destino seguro')).toBeInTheDocument());
+    });
+
+    it('shows errorMessage when resendVerification fails and ignores stale refreshUser 401 after login', async () => {
+      const user = userEvent.setup();
+      storage.setToken('stale-jwt');
+
+      let rejectInitialRefresh: (err: unknown) => void = () => {};
+      vi.mocked(authService.getMe).mockImplementationOnce(
+        () => new Promise((_, reject) => { rejectInitialRefresh = reject; })
+      );
+
+      vi.mocked(authService.login)
+        .mockRejectedValueOnce(
+          Object.assign(
+            new Error('Debes verificar tu correo electrónico antes de iniciar sesión.'),
+            { data: { details: { code: 'EMAIL_NOT_VERIFIED' } } }
+          )
+        )
+        .mockImplementationOnce(async () => {
+          storage.setToken('fresh-jwt');
+          return {
+            token: 'fresh-jwt',
+            user: {
+              id: 'u-fresh',
+              email: 'ana@cumpa.org',
+              name: 'Ana Nueva',
+              role: 'PARTICULAR',
+              isEmailVerified: true,
+              avatarUrl: null,
+            },
+          };
+        });
+      vi.mocked(authService.resendVerification).mockRejectedValueOnce(
+        new Error('Límite de reenvío alcanzado.')
+      );
+
+      render(
+        <MemoryRouter initialEntries={['/login']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/login" element={<LoginForm />} />
+              <Route path="/" element={<div>Sesión activa fresca</div>} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      await user.type(screen.getByLabelText(/Correo Electrónico/i), 'ana@cumpa.org');
+      await user.type(screen.getByLabelText(/^Contraseña/i), 'Password1');
+      await user.click(screen.getByRole('button', { name: /Iniciar Sesión/i }));
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: /Reenviar enlace/i })).toBeInTheDocument()
+      );
+      await user.click(screen.getByRole('button', { name: /Reenviar enlace/i }));
+      expect(await screen.findByText('Límite de reenvío alcanzado.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Reenviar enlace/i })).toBeInTheDocument();
+
+      vi.mocked(authService.getMe).mockResolvedValueOnce({
+        id: 'u-fresh',
+        email: 'ana@cumpa.org',
+        name: 'Ana Nueva',
+        role: 'PARTICULAR',
+        isEmailVerified: true,
+      });
+      await user.click(screen.getByRole('button', { name: /Iniciar Sesión/i }));
+      await waitFor(() => expect(screen.getByText('Sesión activa fresca')).toBeInTheDocument());
+
+      rejectInitialRefresh(Object.assign(new Error('Token expirado'), { status: 401 }));
+      await Promise.resolve();
+
+      expect(storage.getToken()).toBe('fresh-jwt');
+      expect(screen.getByText('Sesión activa fresca')).toBeInTheDocument();
     });
   });
 
@@ -128,19 +200,16 @@ describe('Auth Flows integration tests', () => {
         </MemoryRouter>
       );
 
-      // Step 1: Select Refugio u ONG (INSTITUCION)
       const radios = screen.getAllByRole('radio');
       await user.click(radios[1]);
       await user.click(screen.getByRole('button', { name: /Continuar con Institución/i }));
 
-      // Step 2: Google button carries role=INSTITUCION and the anti-CSRF nonce saved in sessionStorage
       await user.click(screen.getByRole('button', { name: /Registrarse con Google/i }));
       const googleUrl = new URL(window.location.href);
       expect(`${googleUrl.origin}${googleUrl.pathname}`).toBe(`${ENV.API_URL}/auth/google`);
       expect(googleUrl.searchParams.get('role')).toBe('INSTITUCION');
       expect(googleUrl.searchParams.get('nonce')).toBe(sessionStorage.getItem('cumpa_oauth_nonce'));
 
-      // Complete form traditionally
       await user.type(screen.getByLabelText(/Razón Social/i), 'Refugio San Roque');
       await user.type(screen.getByLabelText(/Correo Electrónico/i), 'sanroque@cumpa.org');
       await user.type(screen.getByLabelText(/^Contraseña/i), 'Segura123');
@@ -192,9 +261,10 @@ describe('Auth Flows integration tests', () => {
       expect(storage.getToken()).toBe('valid-oauth-jwt');
     });
 
-    it('redirects to /login?error=oauth_failed when token is invalid and refreshUser clears it', async () => {
+    it('redirects to /login?error=oauth_failed when token is invalid (401) and refreshUser clears it', async () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      vi.mocked(authService.getMe).mockRejectedValueOnce(new Error('Token inválido'));
+      const unauthorizedErr = Object.assign(new Error('Token inválido'), { status: 401 });
+      vi.mocked(authService.getMe).mockRejectedValueOnce(unauthorizedErr);
       sessionStorage.setItem('cumpa_oauth_nonce', 'nonce-ok-123456789');
 
       render(
@@ -211,6 +281,27 @@ describe('Auth Flows integration tests', () => {
 
       await waitFor(() => expect(screen.getByText('Login OAuth Error')).toBeInTheDocument());
       expect(storage.getToken()).toBeNull();
+      warnSpy.mockRestore();
+    });
+
+    it('preserves stored token when refreshUser fails with a transient 500 error', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      storage.setToken('existing-valid-jwt');
+      const serverErr = Object.assign(new Error('Error temporal'), { status: 500 });
+      vi.mocked(authService.getMe).mockRejectedValueOnce(serverErr);
+
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/" element={<div>Home</div>} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      await waitFor(() => expect(authService.getMe).toHaveBeenCalled());
+      expect(storage.getToken()).toBe('existing-valid-jwt');
       warnSpy.mockRestore();
     });
   });

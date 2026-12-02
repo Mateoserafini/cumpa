@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { adminService } from '@/features/admin/services/adminService';
 import { toSafeExternalUrl } from '@/utils/url';
 import type {
@@ -36,42 +36,84 @@ export const AdminDashboardPage: React.FC = () => {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [institutions, setInstitutions] = useState<PendingInstitution[]>([]);
   const [reports, setReports] = useState<AdminReportItem[]>([]);
+  const [reportsPage, setReportsPage] = useState<number>(1);
+  const [reportsStatus, setReportsStatus] = useState<string>('');
+  const [reportsMeta, setReportsMeta] = useState<{ total: number; totalPages: number }>({
+    total: 0,
+    totalPages: 1,
+  });
+  const [reportsBadgeCount, setReportsBadgeCount] = useState<number>(0);
+  const [isReportsLoading, setIsReportsLoading] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+  const loadControllerRef = useRef<AbortController | null>(null);
+  const reportsControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setActiveTab(tabFromPath(location.pathname));
   }, [location.pathname]);
 
-  // Cada carga propaga su error para que el panel lo muestre (antes se ocultaba en la consola
-  // y un 403/500 dejaba el panel vacío como si no hubiera datos)
-  const fetchStats = async () => {
+  const fetchStats = async (signal?: AbortSignal) => {
     const data = await adminService.getStats();
+    if (signal?.aborted || !isMountedRef.current) return;
     setStats(data);
   };
 
-  const fetchInstitutions = async () => {
+  const fetchInstitutions = async (signal?: AbortSignal) => {
     const data = await adminService.getPendingInstitutions();
+    if (signal?.aborted || !isMountedRef.current) return;
     setInstitutions(data);
   };
 
-  const fetchReports = async () => {
-    const data = await adminService.getReports();
+  const fetchReports = async (
+    page = reportsPage,
+    status = reportsStatus,
+    externalSignal?: AbortSignal
+  ) => {
+    reportsControllerRef.current?.abort();
+    const controller = new AbortController();
+    reportsControllerRef.current = controller;
+
+    const data = await adminService.getReports({
+      page,
+      ...(status ? { status } : {}),
+    });
+    if (externalSignal?.aborted || controller.signal.aborted || !isMountedRef.current) return;
     setReports(data.data);
+    setReportsMeta({ total: data.total, totalPages: Math.max(1, data.totalPages || 1) });
+    if (!status) {
+      setReportsBadgeCount(
+        data.totalPages > 1
+          ? data.total
+          : data.data.filter((r) => r.status === 'PENDIENTE' || r.status === 'EN_REVISION').length
+      );
+    }
   };
 
   const refreshSilently = (loader: () => Promise<void>, label: string) => {
     void loader().catch((err: unknown) => {
+      if (!isMountedRef.current) return;
       setError(`No se pudo actualizar ${label}: ${(err as Error).message || 'error de conexión.'}`);
     });
   };
 
   const loadData = async () => {
+    loadControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadControllerRef.current = controller;
+
     setIsLoading(true);
     setError(null);
-    const results = await Promise.allSettled([fetchStats(), fetchInstitutions(), fetchReports()]);
+    const results = await Promise.allSettled([
+      fetchStats(controller.signal),
+      fetchInstitutions(controller.signal),
+      fetchReports(1, '', controller.signal),
+    ]);
+    if (controller.signal.aborted || !isMountedRef.current) return;
+
     const labels = ['las métricas', 'las instituciones pendientes', 'las denuncias'];
     const failures = results
       .map((result, index) =>
@@ -87,8 +129,31 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     void loadData();
+    return () => {
+      isMountedRef.current = false;
+      loadControllerRef.current?.abort();
+      reportsControllerRef.current?.abort();
+    };
   }, []);
+
+  const loadFilteredReports = async (nextPage: number, nextStatus: string) => {
+    setIsReportsLoading(true);
+    setError(null);
+    try {
+      await fetchReports(nextPage, nextStatus);
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      setError(
+        `No se pudo actualizar las denuncias: ${(err as Error).message || 'error de conexión.'}`
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setIsReportsLoading(false);
+      }
+    }
+  };
 
   const handleVerifyInstitution = async (id: string, status: 'APROBADA' | 'RECHAZADA') => {
     const notes = window.prompt(
@@ -125,7 +190,6 @@ export const AdminDashboardPage: React.FC = () => {
     status: 'RESUELTO' | 'DESESTIMADO',
     takeAction?: 'BAN_USER' | 'DELETE_ANIMAL' | 'NONE'
   ) => {
-    // Las sanciones son irreversibles: se pide confirmación explícita antes de continuar
     if (takeAction === 'BAN_USER' || takeAction === 'DELETE_ANIMAL') {
       const confirmed = window.confirm(
         takeAction === 'BAN_USER'
@@ -155,7 +219,7 @@ export const AdminDashboardPage: React.FC = () => {
         takeAction,
       });
       setActionSuccess(`Denuncia procesada (${status}).`);
-      refreshSilently(fetchReports, 'las denuncias');
+      refreshSilently(() => fetchReports(reportsPage, reportsStatus), 'las denuncias');
       refreshSilently(fetchStats, 'las métricas');
     } catch (err: unknown) {
       const apiError = err as Error;
@@ -167,7 +231,6 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* Encabezado */}
       <div>
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-semibold uppercase tracking-wider mb-2">
           <ShieldAlert className="w-3.5 h-3.5" /> Panel de Control de Administrador
@@ -192,7 +255,6 @@ export const AdminDashboardPage: React.FC = () => {
         </Alert>
       )}
 
-      {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
         <button
           type="button"
@@ -225,7 +287,7 @@ export const AdminDashboardPage: React.FC = () => {
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <AlertTriangle className="w-4 h-4" /> Denuncias ({reports.length})
+          <AlertTriangle className="w-4 h-4" /> Denuncias ({reportsBadgeCount})
         </button>
       </div>
 
@@ -242,7 +304,6 @@ export const AdminDashboardPage: React.FC = () => {
             Las métricas no están disponibles en este momento.
           </div>
         ) : (
-        /* VISTA DE MÉTRICAS */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
             <div className="flex items-center gap-3 mb-2">
@@ -296,7 +357,6 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
         )
       ) : activeTab === 'INSTITUTIONS' ? (
-        /* VISTA DE INSTITUCIONES */
         institutions.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
             No hay instituciones pendientes de verificación en este momento.
@@ -366,74 +426,165 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )
       ) : (
-        /* VISTA DE DENUNCIAS */
-        reports.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
-            No hay denuncias pendientes de moderación.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {reports.map((rep) => (
-              <div
-                key={rep.id}
-                className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <span>Estado:</span>
+              <select
+                aria-label="Filtrar denuncias por estado"
+                value={reportsStatus}
+                disabled={isReportsLoading}
+                onChange={(e) => {
+                  const nextStatus = e.target.value;
+                  setReportsStatus(nextStatus);
+                  setReportsPage(1);
+                  void loadFilteredReports(1, nextStatus);
+                }}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-200"
               >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
-                      {rep.reason}
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        rep.status === 'RESUELTO'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : rep.status === 'DESESTIMADO'
-                          ? 'bg-slate-100 text-slate-600'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {rep.status}
-                    </span>
-                    <span className="text-xs text-slate-400">
-                      Tipo: {rep.targetType} (ID: {rep.targetId.substring(0, 8)}...)
-                    </span>
-                  </div>
-                  <p className="text-sm font-medium text-slate-800">"{rep.description}"</p>
-                  <p className="text-xs text-slate-500">
-                    Denunciante: {rep.reporter.name} ({rep.reporter.email})
-                  </p>
-                </div>
+                <option value="">Todos los estados</option>
+                <option value="PENDIENTE">Pendientes</option>
+                <option value="EN_REVISION">En revisión</option>
+                <option value="RESUELTO">Resueltas</option>
+                <option value="DESESTIMADO">Desestimadas</option>
+              </select>
+            </label>
 
-                {rep.status !== 'RESUELTO' && rep.status !== 'DESESTIMADO' && (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={processingId === rep.id}
-                      onClick={() => handleResolveReport(rep.id, 'DESESTIMADO', 'NONE')}
-                    >
-                      Desestimar
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      disabled={processingId === rep.id}
-                      onClick={() =>
-                        handleResolveReport(
-                          rep.id,
-                          'RESUELTO',
-                          rep.targetType === 'ANIMAL' ? 'DELETE_ANIMAL' : 'BAN_USER'
-                        )
-                      }
-                    >
-                      Sancionar y Resolver
-                    </Button>
-                  </div>
-                )}
-              </div>
-            ))}
+            <span className="text-xs text-slate-500">
+              Mostrando <strong className="text-slate-800">{reports.length}</strong> de{' '}
+              <strong className="text-slate-800">{reportsMeta.total}</strong> denuncias
+            </span>
           </div>
-        )
+
+          {reports.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
+              {reportsStatus
+                ? 'No hay denuncias con el estado seleccionado.'
+                : 'No hay denuncias pendientes de moderación.'}
+            </div>
+          ) : (
+            <>
+              <div className="space-y-4">
+                {reports.map((rep) => (
+                  <div
+                    key={rep.id}
+                    className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                          {rep.reason}
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            rep.status === 'RESUELTO'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : rep.status === 'DESESTIMADO'
+                              ? 'bg-slate-100 text-slate-600'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {rep.status}
+                        </span>
+                        <span className="text-xs text-slate-400">
+                          Tipo: {rep.targetType}{' '}
+                          {rep.targetType === 'ANIMAL' ? (
+                            <Link
+                              to={`/mascotas/${rep.targetId}`}
+                              className="text-brand-600 hover:underline font-medium"
+                            >
+                              (Ver publicación)
+                            </Link>
+                          ) : (
+                            <>(ID: {rep.targetId.substring(0, 8)}...)</>
+                          )}
+                        </span>
+                      </div>
+                      <p className="text-sm font-medium text-slate-800">"{rep.description}"</p>
+                      <p className="text-xs text-slate-500">
+                        Denunciante: {rep.reporter.name} ({rep.reporter.email})
+                      </p>
+                    </div>
+
+                    {rep.status !== 'RESUELTO' && rep.status !== 'DESESTIMADO' && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={processingId === rep.id}
+                          onClick={() => handleResolveReport(rep.id, 'DESESTIMADO', 'NONE')}
+                        >
+                          Desestimar
+                        </Button>
+                        {rep.targetType === 'ANIMAL' ? (
+                          <>
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              disabled={processingId === rep.id}
+                              onClick={() => handleResolveReport(rep.id, 'RESUELTO', 'DELETE_ANIMAL')}
+                            >
+                              Eliminar publicación
+                            </Button>
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              disabled={processingId === rep.id}
+                              onClick={() => handleResolveReport(rep.id, 'RESUELTO', 'BAN_USER')}
+                            >
+                              Banear publicador
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            disabled={processingId === rep.id}
+                            onClick={() => handleResolveReport(rep.id, 'RESUELTO', 'BAN_USER')}
+                          >
+                            Sancionar y Resolver
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {reportsMeta.totalPages > 1 && (
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={reportsPage <= 1 || isReportsLoading}
+                    onClick={() => {
+                      const nextPage = reportsPage - 1;
+                      setReportsPage(nextPage);
+                      void loadFilteredReports(nextPage, reportsStatus);
+                    }}
+                  >
+                    Anterior
+                  </Button>
+                  <span className="text-xs font-medium text-slate-600">
+                    Página {reportsPage} de {reportsMeta.totalPages}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={reportsPage >= reportsMeta.totalPages || isReportsLoading}
+                    onClick={() => {
+                      const nextPage = reportsPage + 1;
+                      setReportsPage(nextPage);
+                      void loadFilteredReports(nextPage, reportsStatus);
+                    }}
+                  >
+                    Siguiente
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       )}
     </div>
   );

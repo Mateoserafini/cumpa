@@ -16,7 +16,6 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
   let followUpId: string;
 
   beforeEach(async () => {
-    // 1. Crear actores
     guardian = await seedUser({ name: "Tutor Rescatista", role: Role.PARTICULAR });
     guardianToken = generateTestToken(guardian);
 
@@ -28,7 +27,6 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
 
     animal = seedAnimal(guardian.id, { name: "Simba" });
 
-    // 2. Postulación y aprobación para originar el expediente de 6 meses
     const applyRes = await request(app)
       .post("/api/contacts/apply")
       .set("Authorization", `Bearer ${adopterToken}`)
@@ -50,7 +48,6 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
 
     followUpId = approveRes.body.followUpId;
 
-    // Simula el paso del tiempo: el reporte del Mes 1 ya está dentro de su ventana de entrega
     const month1 = db.followUpReports.find((r) => r.followUpId === followUpId && r.monthNumber === 1)!;
     month1.dueDate = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
   });
@@ -108,7 +105,6 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
     });
 
     it("debe rechazar con 409 si se intenta entregar un mes que ya fue cumplido", async () => {
-      // Primera entrega
       await request(app)
         .post(`/api/followups/${followUpId}/report/1`)
         .set("Authorization", `Bearer ${adopterToken}`)
@@ -117,7 +113,6 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
           contentType: "image/jpeg",
         });
 
-      // Segundo intento sobre el mismo mes
       const duplicateRes = await request(app)
         .post(`/api/followups/${followUpId}/report/1`)
         .set("Authorization", `Bearer ${adopterToken}`)
@@ -150,7 +145,6 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
     });
 
     it("debe permitir al tutor rescatista registrar su conformidad y feedback tras la entrega", async () => {
-      // 1. Adoptante entrega reporte
       const submitRes = await request(app)
         .post(`/api/followups/${followUpId}/report/1`)
         .set("Authorization", `Bearer ${adopterToken}`)
@@ -161,7 +155,6 @@ describe("FollowUp Monthly Reports Integration Tests (/api/followups)", () => {
 
       const reportId = submitRes.body.reportId;
 
-      // 2. Tutor revisa y deja conformidad
       const reviewRes = await request(app)
         .patch(`/api/followups/report/${reportId}/review`)
         .set("Authorization", `Bearer ${guardianToken}`)

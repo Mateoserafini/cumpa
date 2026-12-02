@@ -1,7 +1,3 @@
-/**
- * Menú hamburguesa en mobile (requisito: que se vea y funcione como un menú hamburguesa
- * real, manteniendo todos los accesos).
- */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -79,7 +75,6 @@ describe('MobileMenu', () => {
     const nav = screen.getByRole('navigation', { name: 'Menú principal' });
     const links = within(nav).getAllByRole('link').map((l) => l.textContent?.trim());
     expect(links).toEqual(['Inicio', 'Explorar Mascotas', 'Contacto y Soporte', 'Iniciar Sesión', 'Registrarse']);
-    // Cada ítem ocupa todo el ancho con área táctil amplia
     within(nav).getAllByRole('listitem').forEach((li) => {
       expect(li.firstElementChild?.className).toContain('w-full');
       expect(li.firstElementChild?.className).toContain('py-3');
@@ -95,10 +90,33 @@ describe('MobileMenu', () => {
     }
     expect(within(nav).queryByRole('link', { name: /Panel Administrador/ })).not.toBeInTheDocument();
     expect(within(nav).getByText('Ana Pérez')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Menú de navegación' })).toHaveAttribute('aria-modal', 'true');
 
     await userEvent.click(within(nav).getByRole('button', { name: /Cerrar Sesión/ }));
     expect(onClose).toHaveBeenCalled();
     expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it('muestra el avatar del usuario en la tarjeta del drawer cuando avatarUrl es seguro y cierra con el botón X', async () => {
+    const { onClose } = renderMenu({
+      isAuthenticated: true,
+      user: { ...particular, avatarUrl: 'https://cdn.example.com/avatar.jpg' },
+    });
+
+    const avatar = screen.getByRole('img', { name: 'Ana Pérez' });
+    expect(avatar).toHaveAttribute('src', 'https://cdn.example.com/avatar.jpg');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar menú lateral' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('descarta avatarUrl HTTP no seguro en el drawer mobile', () => {
+    renderMenu({
+      isAuthenticated: true,
+      user: { ...particular, avatarUrl: 'http://cdn.example.com/avatar.jpg' },
+    });
+
+    expect(screen.queryByRole('img', { name: 'Ana Pérez' })).not.toBeInTheDocument();
   });
 
   it('administrador: muestra el acceso al panel', () => {

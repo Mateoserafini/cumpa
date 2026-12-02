@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { adoptionService } from '../services/adoptionService';
@@ -48,7 +48,6 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
     housingType: 'CASA',
     hasYard: false,
     hasOtherPets: false,
-    // '' = vivienda propia / no aplica; 'SI' / 'NO' = respuesta del postulante que alquila
     landlordAllowsPets: '' as '' | 'SI' | 'NO',
     message: '',
   });
@@ -72,12 +71,12 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
     }
   }, [isOpen, defaultModality, user?.phone, user?.address]);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setIsSuccess(false);
     setErrorMessage(null);
     setFieldErrors({});
     onClose();
-  };
+  }, [onClose]);
 
   useModalBehavior(isOpen, handleClose, !isSubmitting);
 
@@ -139,7 +138,6 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
       hasOtherPets: formData.hasOtherPets,
       hasYard: formData.hasYard,
       housingType: formData.housingType,
-      // Solo se informa si el postulante lo declaró (nunca se asume un "sí")
       landlordAllowsPets:
         formData.landlordAllowsPets === '' ? undefined : formData.landlordAllowsPets === 'SI',
     };
@@ -160,7 +158,6 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
   return (
     <div role="dialog" aria-modal="true" aria-label="Postulación de adopción" className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
       <div className="relative bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden my-8">
-        {/* Cabecera del Modal */}
         <div className="flex items-center justify-between p-6 border-b border-slate-100 bg-slate-50/50">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center shadow-xs">
@@ -186,9 +183,7 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
           </button>
         </div>
 
-        {/* CONTENIDO DEL MODAL */}
         <div className="p-6">
-          {/* Caso 1: Usuario NO autenticado */}
           {!isAuthenticated ? (
             <div className="text-center py-6 space-y-4">
               <div className="w-14 h-14 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-2">
@@ -201,7 +196,7 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
                 Para garantizar un proceso de adopción seguro y formal, debes acceder con tu cuenta de Cumpa.
               </p>
               <div className="flex items-center justify-center gap-3 pt-2">
-                <Button variant="outline" size="md" onClick={onClose}>
+                <Button variant="outline" size="md" onClick={handleClose}>
                   Cancelar
                 </Button>
                 <Link to="/login" state={{ from: location }}>
@@ -212,7 +207,6 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
               </div>
             </div>
           ) : isOwner ? (
-            /* Caso 2: El usuario es el dueño de la publicación */
             <div className="text-center py-6 space-y-3">
               <div className="w-14 h-14 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
                 <AlertCircle className="w-7 h-7" />
@@ -223,12 +217,11 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
                 No puedes enviar una postulación de adopción para un animal publicado por ti mismo.
               </p>
-              <Button variant="primary" size="md" onClick={onClose} className="mt-2">
+              <Button variant="primary" size="md" onClick={handleClose} className="mt-2">
                 Entendido
               </Button>
             </div>
           ) : isSuccess ? (
-            /* Caso 3: Postulación enviada exitosamente */
             <div className="text-center py-6 space-y-4 animate-fadeIn">
               <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-10 h-10" />
@@ -246,7 +239,7 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
                 size="md"
                 className="w-full"
                 onClick={() => {
-                  onClose();
+                  handleClose();
                   navigate('/solicitudes');
                 }}
               >
@@ -254,7 +247,6 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
               </Button>
             </div>
           ) : (
-            /* Caso 4: Formulario interactivo */
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {errorMessage && (
                 <Alert
@@ -266,7 +258,6 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
                 </Alert>
               )}
 
-              {/* Selector de Modalidad */}
               <div className="flex flex-col gap-1.5 text-left">
                 <label
                   htmlFor="type"
@@ -291,7 +282,6 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
                 </select>
               </div>
 
-              {/* Teléfono de Contacto */}
               <Input
                 id="phone"
                 name="phone"
@@ -306,7 +296,6 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
                 leftIcon={<Phone className="w-4 h-4" />}
               />
 
-              {/* Ambiente Hogareño */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <div className="flex flex-col gap-1.5 text-left">
                   <label
@@ -363,7 +352,6 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
                 </select>
               </div>
 
-              {/* Preguntas de Tenencia Responsable */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                 <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer select-none text-xs text-slate-800">
                   <input
@@ -390,7 +378,6 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
                 </label>
               </div>
 
-              {/* Mensaje de Motivación */}
               <div className="flex flex-col gap-1.5 text-left pt-1">
                 <label
                   htmlFor="message"
@@ -419,7 +406,6 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
                 )}
               </div>
 
-              {/* Botones de Envío */}
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <Button
                   type="button"

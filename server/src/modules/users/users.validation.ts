@@ -44,6 +44,9 @@ export const updateProfileValidation = [
     .withMessage("La dirección no puede superar los 200 caracteres."),
   body("avatarUrl")
     .optional({ checkFalsy: true })
+    .isString()
+    .withMessage("La URL del avatar debe ser texto.")
+    .bail()
     .trim()
     .isURL({ protocols: ["https"], require_protocol: true })
     .withMessage("El avatar debe ser una URL segura (https).")
@@ -53,12 +56,18 @@ export const updateProfileValidation = [
 
 export const institutionalVerificationValidation = [
   body("legalName")
+    .isString()
+    .withMessage("La razón social o nombre legal es obligatorio.")
+    .bail()
     .trim()
     .notEmpty()
     .withMessage("La razón social o nombre legal es obligatorio.")
     .isLength({ min: 2, max: 150 })
     .withMessage("La razón social debe tener entre 2 y 150 caracteres."),
   body("cuit")
+    .isString()
+    .withMessage("El CUIT es obligatorio.")
+    .bail()
     .trim()
     .notEmpty()
     .withMessage("El CUIT es obligatorio.")
@@ -70,12 +79,16 @@ export const institutionalVerificationValidation = [
     }),
   body("websiteUrl")
     .optional({ checkFalsy: true })
+    .isString()
+    .bail()
     .trim()
     .isURL({ protocols: ["https"], require_protocol: true })
     .withMessage("El sitio web debe ser una URL segura que comience con https://.")
     .isLength({ max: 300 }),
   body("instagramUrl")
     .optional({ checkFalsy: true })
+    .isString()
+    .bail()
     .trim()
     .isLength({ max: 150 })
     .withMessage("El usuario o enlace de Instagram no es válido."),

@@ -5,7 +5,13 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/feedback/Alert';
 import { Search, RotateCcw } from 'lucide-react';
-import type { AnimalSpecies, AnimalModality } from '@/features/exploration/types/exploration.types';
+import type {
+  AnimalSpecies,
+  AnimalModality,
+  AnimalSize,
+  AnimalSex,
+  AnimalAgeCategory,
+} from '@/features/exploration/types/exploration.types';
 
 export const CatalogPage: React.FC = () => {
   const {
@@ -21,10 +27,34 @@ export const CatalogPage: React.FC = () => {
   } = usePetSearch({ autoFetch: true });
 
   const [searchTerm, setSearchTerm] = useState(filters.search || '');
+  const [provinceTerm, setProvinceTerm] = useState(filters.province || '');
+
+  const hasActiveFilters = Boolean(
+    filters.species ||
+      filters.modality ||
+      filters.search ||
+      filters.size ||
+      filters.sex ||
+      filters.ageCategory ||
+      filters.vaccinated ||
+      filters.dewormed ||
+      filters.castrated ||
+      filters.province
+  );
+
+  const applyProvinceFilter = () => {
+    const nextProvince = provinceTerm.trim() || undefined;
+    if (nextProvince !== filters.province) {
+      updateFilters({ province: nextProvince });
+    }
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    updateFilters({ search: searchTerm.trim() || undefined });
+    updateFilters({
+      search: searchTerm.trim() || undefined,
+      province: provinceTerm.trim() || undefined,
+    });
   };
 
   const handleSpeciesChange = (species?: AnimalSpecies) => {
@@ -37,12 +67,12 @@ export const CatalogPage: React.FC = () => {
 
   const handleReset = () => {
     setSearchTerm('');
+    setProvinceTerm('');
     clearFilters();
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-      {/* Encabezado del Catálogo */}
       <div className="mb-8 space-y-3">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-xs font-semibold uppercase tracking-wider">
           🐾 Catálogo General
@@ -55,7 +85,6 @@ export const CatalogPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Barra de Búsqueda y Filtros Rápidos */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs mb-8 space-y-4">
         <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-3">
           <div className="flex-1">
@@ -78,7 +107,7 @@ export const CatalogPage: React.FC = () => {
             >
               Buscar
             </Button>
-            {(filters.species || filters.modality || filters.search) && (
+            {hasActiveFilters && (
               <Button
                 type="button"
                 variant="outline"
@@ -93,9 +122,7 @@ export const CatalogPage: React.FC = () => {
           </div>
         </form>
 
-        {/* Filtros rápidos por especie y modalidad */}
         <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100 text-xs">
-          {/* Especies */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-semibold text-slate-400 uppercase tracking-wider mr-1">
               Especie:
@@ -146,7 +173,6 @@ export const CatalogPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Modalidad */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-semibold text-slate-400 uppercase tracking-wider mr-1">
               Modalidad:
@@ -186,9 +212,117 @@ export const CatalogPage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100 text-xs">
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-slate-400 uppercase tracking-wider">Tamaño</span>
+            <select
+              aria-label="Filtrar por tamaño"
+              value={filters.size || ''}
+              onChange={(e) =>
+                updateFilters({ size: (e.target.value as AnimalSize) || undefined })
+              }
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
+            >
+              <option value="">Todos</option>
+              <option value="CHICO">Chico</option>
+              <option value="MEDIANO">Mediano</option>
+              <option value="GRANDE">Grande</option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-slate-400 uppercase tracking-wider">Sexo</span>
+            <select
+              aria-label="Filtrar por sexo"
+              value={filters.sex || ''}
+              onChange={(e) =>
+                updateFilters({ sex: (e.target.value as AnimalSex) || undefined })
+              }
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
+            >
+              <option value="">Todos</option>
+              <option value="MACHO">Macho</option>
+              <option value="HEMBRA">Hembra</option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-slate-400 uppercase tracking-wider">Edad</span>
+            <select
+              aria-label="Filtrar por edad"
+              value={filters.ageCategory || ''}
+              onChange={(e) =>
+                updateFilters({
+                  ageCategory: (e.target.value as AnimalAgeCategory) || undefined,
+                })
+              }
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
+            >
+              <option value="">Todas</option>
+              <option value="CACHORRO">Cachorro</option>
+              <option value="JOVEN">Joven</option>
+              <option value="ADULTO">Adulto</option>
+              <option value="SENIOR">Senior</option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-slate-400 uppercase tracking-wider">Provincia</span>
+            <input
+              type="text"
+              aria-label="Filtrar por provincia"
+              placeholder="Ej: Buenos Aires, Córdoba..."
+              value={provinceTerm}
+              onChange={(e) => setProvinceTerm(e.target.value)}
+              onBlur={applyProvinceFilter}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  applyProvinceFilter();
+                }
+              }}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 text-xs">
+          <span className="font-semibold text-slate-400 uppercase tracking-wider mr-1">
+            Estado sanitario:
+          </span>
+          {(
+            [
+              { key: 'vaccinated', label: 'Vacunado' },
+              { key: 'dewormed', label: 'Desparasitado' },
+              { key: 'castrated', label: 'Castrado' },
+            ] as const
+          ).map(({ key, label }) => {
+            const isChecked = filters[key] === 'true';
+            return (
+              <label
+                key={key}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium border cursor-pointer transition ${
+                  isChecked
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={(e) =>
+                    updateFilters({ [key]: e.target.checked ? 'true' : undefined })
+                  }
+                  className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                />
+                <span>{label}</span>
+              </label>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Alerta de Error si la consulta falla */}
       {error && (
         <div className="mb-8">
           <Alert
@@ -201,7 +335,6 @@ export const CatalogPage: React.FC = () => {
         </div>
       )}
 
-      {/* Grilla del Catálogo */}
       <PetCatalog
         animals={animals}
         isLoading={isLoading}

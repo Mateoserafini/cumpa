@@ -22,10 +22,6 @@ export class EmailService {
   private transporter: Transporter | null = null;
   private initialized = false;
 
-  /**
-   * Inicializa el transporter de manera perezosa (lazy) para asegurar
-   * que process.env y dotenv ya hayan sido cargados completamente.
-   */
   private getTransporter(): Transporter | null {
     if (this.initialized) {
       return this.transporter;
@@ -45,8 +41,7 @@ export class EmailService {
       this.transporter = nodemailer.createTransport({
         host,
         port,
-        secure: port === 465, // true para 465 (SSL/TLS), false para otros puertos como 587 (STARTTLS)
-        // Reutiliza la conexión TLS entre envíos (los crons despachan varios emails seguidos)
+        secure: port === 465,
         pool: true,
         maxConnections: 2,
         auth: {
@@ -69,9 +64,6 @@ export class EmailService {
     return this.transporter;
   }
 
-  /**
-   * Permite reiniciar la configuración (útil para tests o recarga en caliente)
-   */
   public reset(): void {
     this.transporter = null;
     this.initialized = false;
@@ -83,7 +75,6 @@ export class EmailService {
       process.env.EMAIL_FROM || `Cumpa <${process.env.SMTP_USER || "no-reply@cumpa.org"}>`;
 
     if (!transporter) {
-      // En producción nunca se simula el envío ni se vuelca el contenido (lleva tokens de acceso)
       if (process.env.NODE_ENV === "production") {
         return {
           id: `failed-${Date.now()}`,
@@ -91,7 +82,6 @@ export class EmailService {
           error: "SMTP no configurado en producción.",
         };
       }
-      // Solo en desarrollo local se imprime el HTML para poder probar los enlaces
       if (process.env.NODE_ENV === "development") {
         console.log(`\n📨 ===== [EMAIL (MODO MOCK)] =====`);
         console.log(`Para: ${to}`);
@@ -127,9 +117,6 @@ export class EmailService {
     }
   }
 
-  /**
-   * Envío de correo con enlace de verificación de cuenta
-   */
   async sendVerificationEmail(to: string, name: string, token: string): Promise<EmailResponse> {
     const frontendUrl = getPrimaryFrontendUrl();
     const verifyUrl = `${frontendUrl}/verificar-cuenta?token=${encodeURIComponent(token)}`;
@@ -155,9 +142,6 @@ export class EmailService {
     return this.sendEmail(to, "Verifica tu cuenta en Cumpa 🐾", html);
   }
 
-  /**
-   * Envío de token para restablecimiento de contraseña
-   */
   async sendPasswordResetEmail(to: string, name: string, token: string): Promise<EmailResponse> {
     const frontendUrl = getPrimaryFrontendUrl();
     const resetUrl = `${frontendUrl}/restablecer-clave?token=${encodeURIComponent(token)}`;
@@ -182,9 +166,6 @@ export class EmailService {
     return this.sendEmail(to, "Restablece tu contraseña — Cumpa 🐾", html);
   }
 
-  /**
-   * Notificación al publicador sobre una nueva postulación
-   */
   async sendNewApplicationNotice(
     to: string,
     publisherName: string,
@@ -213,9 +194,6 @@ export class EmailService {
     return this.sendEmail(to, `Nueva postulación para ${animalName} — Cumpa`, html);
   }
 
-  /**
-   * Constancia al adoptante de que su postulación fue remitida
-   */
   async sendApplicationConfirmationNotice(
     to: string,
     applicantName: string,
@@ -236,9 +214,6 @@ export class EmailService {
     return this.sendEmail(to, `Postulación registrada para ${animalName} — Cumpa`, html);
   }
 
-  /**
-   * Notificación de resolución de postulación
-   */
   async sendApplicationStatusChangeNotice(
     to: string,
     applicantName: string,
@@ -247,7 +222,8 @@ export class EmailService {
     reason?: string
   ): Promise<EmailResponse> {
     const isApproved = status === "APROBADA";
-    const color = isApproved ? "#059669" : "#dc2626";
+    const isRejectedOrCancelled = status === "RECHAZADA" || status === "CANCELADA";
+    const color = isApproved ? "#059669" : isRejectedOrCancelled ? "#dc2626" : "#d97706";
     const safeApplicantName = escapeHtml(applicantName);
     const safeAnimalName = escapeHtml(animalName);
     const safeStatus = escapeHtml(status);
@@ -265,9 +241,6 @@ export class EmailService {
     return this.sendEmail(to, `Estado de postulación para ${animalName}: ${status}`, html);
   }
 
-  /**
-   * Recordatorio preventivo de foto mensual de seguimiento
-   */
   async sendFollowUpReminderEmail(
     to: string,
     adopterName: string,
@@ -297,9 +270,6 @@ export class EmailService {
     return this.sendEmail(to, `Recordatorio: Reporte mensual ${monthNumber} de ${animalName} — Cumpa`, html);
   }
 
-  /**
-   * Alerta urgente por mora en reporte de seguimiento
-   */
   async sendFollowUpAlertEmail(
     to: string,
     guardianName: string,
@@ -322,9 +292,6 @@ export class EmailService {
     return this.sendEmail(to, `Alerta de mora: Reporte ${monthNumber} de ${animalName} vencido`, html);
   }
 
-  /**
-   * Dictamen de verificación institucional de CUIT
-   */
   async sendInstitutionalVerificationNotice(
     to: string,
     institutionName: string,
@@ -350,9 +317,6 @@ export class EmailService {
     return this.sendEmail(to, `Resultado de Verificación Institucional: ${status} — Cumpa`, html);
   }
 
-  /**
-   * Notificación de confirmación tras actualización exitosa de contraseña
-   */
   async sendPasswordChangedNotice(to: string, name: string): Promise<EmailResponse> {
     const frontendUrl = getPrimaryFrontendUrl();
     const helpUrl = `${frontendUrl}/contacto`;
@@ -378,9 +342,6 @@ export class EmailService {
     return this.sendEmail(to, "Confirmación de cambio de contraseña — Cumpa 🐾", html);
   }
 
-  /**
-   * Alerta crítica por reporte en estado INCUMPLIDO (escalamiento a ALERTA_DISPARADA)
-   */
   async sendFollowUpBreachCriticalEmail(
     to: string,
     guardianName: string,

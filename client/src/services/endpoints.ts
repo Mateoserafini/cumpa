@@ -1,8 +1,4 @@
-/**
- * Constantes con las rutas de endpoints de la API REST de Cumpa.
- */
 export const ENDPOINTS = {
-  // 1. Autenticación
   AUTH: {
     LOGIN: '/auth/login',
     REGISTER: '/auth/register',
@@ -14,14 +10,12 @@ export const ENDPOINTS = {
     GOOGLE: '/auth/google',
   },
 
-  // 2. Usuarios y Perfiles
   USERS: {
     PROFILE: '/users/profile',
     INSTITUTIONAL_VERIFICATION: '/users/institutional-verification',
     INSTITUTIONAL_STATUS: '/users/institutional-status',
   },
 
-  // 3. Animales
   ANIMALS: {
     LIST: '/animals',
     DETAIL: (id: string) => `/animals/${id}`,
@@ -32,15 +26,14 @@ export const ENDPOINTS = {
     DELETE: (id: string) => `/animals/${id}`,
   },
 
-  // 4. Contactos y Postulaciones
   CONTACTS: {
     APPLY: '/contacts/apply',
     MY_APPLICATIONS: '/contacts/my-applications',
+    RECEIVED: '/contacts/received',
     BY_ANIMAL: (animalId: string) => `/contacts/animal/${animalId}`,
     UPDATE_STATUS: (id: string) => `/contacts/${id}/status`,
   },
 
-  // 5. Seguimiento Post-Adopción
   FOLLOW_UPS: {
     AS_ADOPTER: '/followups/as-adopter',
     AS_GUARDIAN: '/followups/as-guardian',
@@ -50,7 +43,6 @@ export const ENDPOINTS = {
     REVIEW_REPORT: (reportId: string) => `/followups/report/${reportId}/review`,
   },
 
-  // 6. Administración
   ADMIN: {
     REPORTS: '/admin/reports',
     RESOLVE_REPORT: (id: string) => `/admin/reports/${id}/resolve`,

@@ -21,12 +21,10 @@ import { assertSeedAllowed } from "../src/utils/seedGuard";
 const prisma = new PrismaClient();
 
 async function main() {
-  // Guarda de entorno: nunca poblar producción por accidente
   assertSeedAllowed();
 
   console.log("🌱 [Seed] Iniciando inicialización de datos de prueba en la base de datos...\n");
 
-  // 1. Limpieza preventiva de datos previos para asegurar idempotencia
   const seedEmails = ["admin@cumpa.org", "particular@cumpa.org", "refugio@cumpa.org"];
   const existingUsers = await prisma.user.findMany({
     where: { email: { in: seedEmails } },
@@ -37,7 +35,6 @@ async function main() {
     const userIds = existingUsers.map((u) => u.id);
     console.log("🧹 [Seed] Purgando registros previos de pruebas...");
 
-    // Eliminar relaciones en cascada
     await prisma.followUpReport.deleteMany({
       where: { followUp: { OR: [{ adopterId: { in: userIds } }, { guardianId: { in: userIds } }] } },
     });
@@ -65,9 +62,7 @@ async function main() {
     console.log("✅ [Seed] Base limpia para re-inserción.\n");
   }
 
-  // 2. Hasheo seguro de contraseñas
   const salt = await bcrypt.genSalt(10);
-  // Las contraseñas se leen del entorno; si faltan se generan aleatorias y se muestran una sola vez.
   const plainAdmin = process.env.SEED_ADMIN_PASSWORD || `Adm-${crypto.randomBytes(9).toString("base64url")}1`;
   const plainParticular = process.env.SEED_USER_PASSWORD || "Particular123!";
   const plainRefugio = process.env.SEED_USER_PASSWORD || "Refugio123!";
@@ -78,7 +73,6 @@ async function main() {
   const passwordParticular = await bcrypt.hash(plainParticular, salt);
   const passwordRefugio = await bcrypt.hash(plainRefugio, salt);
 
-  // 3. Crear Usuario 1: ADMIN
   console.log("👤 [Seed] Creando usuario con rol ADMIN...");
   const adminUser = await prisma.user.create({
     data: {
@@ -96,7 +90,6 @@ async function main() {
   });
   console.log(`✅ [Seed] ADMIN creado con ID: ${adminUser.id} (${adminUser.email})`);
 
-  // 4. Crear Usuario 2: PARTICULAR verificado
   console.log("👤 [Seed] Creando usuario PARTICULAR verificado...");
   const particularUser = await prisma.user.create({
     data: {
@@ -114,7 +107,6 @@ async function main() {
   });
   console.log(`✅ [Seed] PARTICULAR creado con ID: ${particularUser.id} (${particularUser.email})`);
 
-  // 5. Crear Usuario 3: INSTITUCION con CUIT validado por Módulo 11 y personería APROBADA
   const cuitString = "30-71234567-1";
   const cuitValidation = validateCuit(cuitString);
   if (!cuitValidation.isValid) {
@@ -155,10 +147,8 @@ async function main() {
   });
   console.log(`✅ [Seed] INSTITUCION creada con ID: ${institutionUser.id} (CUIT: ${institutionUser.institutionalProfile?.cuit})`);
 
-  // 6. Crear 4 publicaciones de animales con fotos en diferentes estados
   console.log("\n🐾 [Seed] Publicando 4 animales de prueba con diferentes estados...");
 
-  // Animal 1: DISPONIBLE (Perro publicado por la Institución)
   const animal1 = await prisma.animal.create({
     data: {
       publisherId: institutionUser.id,
@@ -199,7 +189,6 @@ async function main() {
   });
   console.log(`  1. [DISPONIBLE] ${animal1.name} (Perro Mediano) - ID: ${animal1.id}`);
 
-  // Animal 2: DISPONIBLE (Gata publicada por el Particular)
   const animal2 = await prisma.animal.create({
     data: {
       publisherId: particularUser.id,
@@ -240,7 +229,6 @@ async function main() {
   });
   console.log(`  2. [DISPONIBLE] ${animal2.name} (Gata Joven) - ID: ${animal2.id}`);
 
-  // Animal 3: EN_PROCESO (Cachorro con postulación en revisión)
   const animal3 = await prisma.animal.create({
     data: {
       publisherId: institutionUser.id,
@@ -274,7 +262,6 @@ async function main() {
     },
   });
 
-  // Postulación en revisión para Rocky
   await prisma.adoptionRequest.create({
     data: {
       animalId: animal3.id,
@@ -291,7 +278,6 @@ async function main() {
   });
   console.log(`  3. [EN_PROCESO] ${animal3.name} (Cachorro en Tránsito con postulación EN_REVISION) - ID: ${animal3.id}`);
 
-  // Animal 4: ADOPTADO (Animal con postulación APROBADA y expediente Follow-Up de 6 meses)
   const animal4 = await prisma.animal.create({
     data: {
       publisherId: institutionUser.id,
@@ -326,7 +312,6 @@ async function main() {
   });
   console.log(`  4. [ADOPTADO] ${animal4.name} (Perro Grande) - ID: ${animal4.id}`);
 
-  // 7. Crear Postulación Aprobada y Expediente de Seguimiento Post-Adopción (6 meses)
   console.log("\n📋 [Seed] Generando expediente de seguimiento activo (FollowUp) de 6 meses para Milo...");
 
   const adoptionApplication = await prisma.adoptionRequest.create({
@@ -345,7 +330,6 @@ async function main() {
   });
 
   const now = new Date();
-  // El seguimiento inició hace 35 días
   const startDate = new Date(now.getTime() - 35 * 24 * 60 * 60 * 1000);
   const endDate = new Date(startDate.getTime() + 180 * 24 * 60 * 60 * 1000);
 
@@ -361,13 +345,11 @@ async function main() {
     },
   });
 
-  // Generar exactamente 6 reportes mensuales con fechas límite correlativas
   const reportsData = [];
   for (let month = 1; month <= 6; month++) {
     const dueDate = new Date(startDate.getTime() + month * 30 * 24 * 60 * 60 * 1000);
 
     if (month === 1) {
-      // Mes 1 ya fue cumplido y auditado por el tutor
       reportsData.push({
         followUpId: followUp.id,
         monthNumber: 1,
@@ -381,7 +363,6 @@ async function main() {
         guardianFeedback: "Excelente estado físico y adaptación familiar. ¡Felicitaciones a los adoptantes!",
       });
     } else {
-      // Meses 2 a 6 en estado PENDIENTE con su respectiva fecha límite a futuro
       reportsData.push({
         followUpId: followUp.id,
         monthNumber: month,

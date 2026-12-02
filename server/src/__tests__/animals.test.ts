@@ -14,7 +14,6 @@ describe("Animals Integration Tests (/api/animals)", () => {
     it("debe retornar el catálogo paginado con metadatos de paginación", async () => {
       const publisher = await seedUser({ role: Role.PARTICULAR });
 
-      // Creamos 15 animales disponibles
       for (let i = 1; i <= 15; i++) {
         seedAnimal(publisher.id, {
           name: `Animal ${i}`,
@@ -148,7 +147,6 @@ describe("Animals Integration Tests (/api/animals)", () => {
       expect(response.body.name).toBe("Manchitas");
       expect(response.body.imagesCount).toBe(1);
 
-      // Verificar persistencia en base de datos
       const animalInDb = db.animals.find((a) => a.id === response.body.id);
       expect(animalInDb).toBeDefined();
       expect(animalInDb?.publisherId).toBe(particular.id);

@@ -83,6 +83,38 @@ describe('apiClient interceptors & ENDPOINTS', () => {
     window.removeEventListener('cumpa:unauthorized', listener);
   });
 
+  it('clears token on 401 when sent Bearer token matches storage and ignores stale 401s', async () => {
+    storage.setToken('new-token');
+    const listener = vi.fn();
+    window.addEventListener('cumpa:unauthorized', listener);
+
+    const handlers = (
+      apiClient.interceptors.response as unknown as { handlers: ResponseInterceptorHandler[] }
+    ).handlers;
+    const resRejected = handlers[0].rejected;
+
+    const staleError401 = {
+      message: 'Unauthorized',
+      config: { headers: { Authorization: 'Bearer old-token' } },
+      response: { status: 401, data: { message: 'Token antiguo expirado.' } },
+    } as unknown as AxiosError;
+
+    await expect(resRejected(staleError401)).rejects.toMatchObject({ status: 401 });
+    expect(storage.getToken()).toBe('new-token');
+    expect(listener).not.toHaveBeenCalled();
+
+    const currentError401 = {
+      message: 'Unauthorized',
+      config: { headers: { Authorization: 'Bearer new-token' } },
+      response: { status: 401, data: { message: 'Sesión expirada.' } },
+    } as unknown as AxiosError;
+
+    await expect(resRejected(currentError401)).rejects.toMatchObject({ status: 401 });
+    expect(storage.getToken()).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener('cumpa:unauthorized', listener);
+  });
+
   it('prioritizes detailed express-validator errors over generic message on 400', async () => {
     const handlers = (
       apiClient.interceptors.response as unknown as { handlers: ResponseInterceptorHandler[] }

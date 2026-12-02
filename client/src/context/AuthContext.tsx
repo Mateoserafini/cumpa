@@ -4,6 +4,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useRef,
   type ReactNode,
 } from 'react';
 import { authService } from '@/features/auth/services/authService';
@@ -37,14 +38,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(() => storage.getToken());
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const sessionVersionRef = useRef(0);
 
   const logout = useCallback(() => {
+    sessionVersionRef.current += 1;
     authService.logout();
     setToken(null);
     setUser(null);
   }, []);
 
   const refreshUser = useCallback(async () => {
+    const version = sessionVersionRef.current;
     const currentToken = storage.getToken();
     if (!currentToken) {
       setUser(null);
@@ -55,22 +59,29 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     try {
       const currentUser = await authService.getMe();
+      if (sessionVersionRef.current !== version) return;
       setUser(currentUser);
       setToken(currentToken);
     } catch (error) {
-      console.warn('Sesión no válida o expirada:', error);
-      logout();
+      if (sessionVersionRef.current !== version) return;
+      const status = (error as { status?: number })?.status;
+      if (status === 401) {
+        console.warn('Sesión no válida o expirada:', error);
+        logout();
+      } else {
+        console.warn('Error transitorio al validar la sesión (se conserva el token):', error);
+      }
     } finally {
-      setIsLoading(false);
+      if (sessionVersionRef.current === version) {
+        setIsLoading(false);
+      }
     }
   }, [logout]);
 
-  // Al montar el proveedor, verificar si existe token guardado y recuperar perfil
   useEffect(() => {
     void refreshUser();
   }, [refreshUser]);
 
-  // Escuchar eventos globales de 401 emitidos por el apiClient
   useEffect(() => {
     const handleUnauthorized = () => {
       logout();
@@ -82,8 +93,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [logout]);
 
-  // Sincroniza la sesión entre pestañas: cerrar sesión (o iniciarla) en una pestaña
-  // se refleja en las demás sin esperar a un 401
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
       if (event.key !== AUTH_TOKEN_STORAGE_KEY) return;
@@ -98,16 +107,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }, [logout, refreshUser]);
 
   const login = async (credentials: LoginCredentials): Promise<AuthResponse> => {
+    sessionVersionRef.current += 1;
     setIsLoading(true);
     try {
       const response = await authService.login(credentials);
+      sessionVersionRef.current += 1;
       setToken(response.token);
-      // Tras el login exitoso, obtenemos el perfil completo con institutionalProfile
       try {
         const fullProfile = await authService.getMe();
         setUser(fullProfile);
       } catch {
-        // Fallback básico con los datos devueltos en el login
         setUser({
           id: response.user.id,
           email: response.user.email,

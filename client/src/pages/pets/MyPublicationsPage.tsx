@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { petService } from '@/features/pets/services/petService';
 import type { MyPublicationItem } from '@/features/pets/types/pet.types';
@@ -22,37 +22,54 @@ export const MyPublicationsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+  const requestIdRef = useRef(0);
 
-  const fetchPublications = async () => {
+  const fetchPublications = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+    const isCurrent = () => isMountedRef.current && requestId === requestIdRef.current;
+
     setIsLoading(true);
     setError(null);
     try {
       const data = await petService.getMyPublications();
+      if (!isCurrent()) return;
       setPublications(data);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       const apiError = err as Error;
       setError(apiError.message || 'Error al obtener tus publicaciones.');
     } finally {
-      setIsLoading(false);
+      if (isCurrent()) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     void fetchPublications();
-  }, []);
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, [fetchPublications]);
 
   const handleStatusChange = async (id: string, newStatus: AnimalStatus) => {
     setProcessingId(id);
     setActionSuccess(null);
     try {
       await petService.updateStatus(id, newStatus);
+      if (!isMountedRef.current) return;
       setActionSuccess(`Estado de la publicación actualizado a: ${newStatus}`);
       void fetchPublications();
     } catch (err: unknown) {
+      if (!isMountedRef.current) return;
       const apiError = err as Error;
       setError(apiError.message || 'No fue posible actualizar el estado.');
     } finally {
-      setProcessingId(null);
+      if (isMountedRef.current) {
+        setProcessingId(null);
+      }
     }
   };
 
@@ -64,13 +81,17 @@ export const MyPublicationsPage: React.FC = () => {
     setActionSuccess(null);
     try {
       await petService.deleteAnimal(id);
+      if (!isMountedRef.current) return;
       setActionSuccess(`La publicación de ${name} ha sido retirada.`);
       void fetchPublications();
     } catch (err: unknown) {
+      if (!isMountedRef.current) return;
       const apiError = err as Error;
       setError(apiError.message || 'No fue posible eliminar la publicación.');
     } finally {
-      setProcessingId(null);
+      if (isMountedRef.current) {
+        setProcessingId(null);
+      }
     }
   };
 
@@ -239,15 +260,17 @@ export const MyPublicationsPage: React.FC = () => {
                         </Link>
                       )}
 
-                      <button
-                        type="button"
-                        disabled={processingId === animal.id}
-                        onClick={() => handleDelete(animal.id, animal.name)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 transition rounded-lg hover:bg-rose-50"
-                        title="Eliminar publicación"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {animal.status !== 'ADOPTADO' && animal.status !== 'EN_TRANSITO' && (
+                        <button
+                          type="button"
+                          disabled={processingId === animal.id}
+                          onClick={() => handleDelete(animal.id, animal.name)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 transition rounded-lg hover:bg-rose-50"
+                          title="Eliminar publicación"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
 

@@ -8,19 +8,9 @@ export interface FollowUpReminderJobResult {
   failed: number;
 }
 
-/** Tamaño de lote: acota memoria y duración de cada consulta. */
 export const JOB_BATCH_SIZE = 50;
-/** Presupuesto de tiempo por ejecución (la función de Vercel tiene maxDuration = 60 s). */
 export const JOB_TIME_BUDGET_MS = 45 * 1000;
 
-/**
- * Ejecuta el control diario de recordatorios preventivos de seguimiento
- * (3 días antes de la fecha límite mensual).
- *
- * Es idempotente: antes de enviar cada email "reclama" el reporte con un UPDATE condicionado
- * (reminderSentAt: null → ahora). Si el cron corre dos veces en paralelo, solo una ejecución
- * gana el reclamo y envía. Si el envío falla, se revierte para reintentar al día siguiente.
- */
 export async function runFollowUpReminderJob(): Promise<FollowUpReminderJobResult> {
   console.log("⏰ [Cron] Ejecutando control diario de recordatorios preventivos de seguimiento...");
   const startedAt = Date.now();
@@ -45,6 +35,7 @@ export async function runFollowUpReminderJob(): Promise<FollowUpReminderJobResul
           deletedAt: null,
           status: { not: FollowUpStatus.COMPLETADO },
           adopter: { deletedAt: null },
+          animal: { deletedAt: null },
         },
       },
       take: JOB_BATCH_SIZE,
@@ -64,14 +55,12 @@ export async function runFollowUpReminderJob(): Promise<FollowUpReminderJobResul
     for (const report of batch) {
       processedIds.push(report.id);
 
-      // 1. Reclamar el reporte (solo una ejecución concurrente lo consigue)
       const claimed = await prisma.followUpReport.updateMany({
         where: { id: report.id, reminderSentAt: null, status: ReportStatus.PENDIENTE },
         data: { reminderSentAt: new Date() },
       });
       if (claimed.count === 0) continue;
 
-      // 2. Enviar; si falla, liberar el reclamo para reintentar en la próxima ejecución
       try {
         const emailRes = await emailService.sendFollowUpReminderEmail(
           report.followUp.adopter.email,
@@ -104,9 +93,6 @@ export async function runFollowUpReminderJob(): Promise<FollowUpReminderJobResul
   return { remindersSent, failed };
 }
 
-/**
- * Job diario a las 09:00 hs (America/Argentina/Buenos_Aires) para entornos con proceso persistente.
- */
 export function startFollowUpReminderJob(): void {
   cron.schedule(
     "0 9 * * *",

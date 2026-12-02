@@ -5,6 +5,9 @@ import { Input } from '@/components/ui/Input';
 import { Alert } from '@/components/feedback/Alert';
 import { Building2, X, CheckCircle2 } from 'lucide-react';
 import { useModalBehavior } from '@/hooks/useModalBehavior';
+import { compressImage } from '@/utils/imageCompression';
+
+const MAX_VERIFICATION_FILE_BYTES = 4 * 1024 * 1024;
 
 interface InstitutionalVerificationModalProps {
   isOpen: boolean;
@@ -39,18 +42,33 @@ export const InstitutionalVerificationModal: React.FC<InstitutionalVerificationM
       setError('El CUIT es obligatorio.');
       return;
     }
+    if (!documentFile) {
+      setError('Debe adjuntar la constancia documental respaldatoria (PDF o imagen).');
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
 
-    const formData = new FormData();
-    formData.append('legalName', legalName.trim());
-    formData.append('cuit', cuit.trim());
-    if (websiteUrl.trim()) formData.append('websiteUrl', websiteUrl.trim());
-    if (instagramUrl.trim()) formData.append('instagramUrl', instagramUrl.trim());
-    if (documentFile) formData.append('documentFile', documentFile);
-
     try {
+      let fileToUpload = documentFile;
+      if (fileToUpload.type.startsWith('image/')) {
+        fileToUpload = await compressImage(fileToUpload);
+      }
+      if (fileToUpload.size > MAX_VERIFICATION_FILE_BYTES) {
+        setError(
+          'El archivo supera el límite máximo de 4MB permitido por el servidor. Adjuntá un PDF o imagen más liviana.'
+        );
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('legalName', legalName.trim());
+      formData.append('cuit', cuit.trim());
+      if (websiteUrl.trim()) formData.append('websiteUrl', websiteUrl.trim());
+      if (instagramUrl.trim()) formData.append('instagramUrl', instagramUrl.trim());
+      formData.append('documentFile', fileToUpload);
+
       await usersService.submitInstitutionalVerification(formData);
       onSuccess();
       onClose();
@@ -68,6 +86,7 @@ export const InstitutionalVerificationModal: React.FC<InstitutionalVerificationM
         <button
           type="button"
           onClick={onClose}
+          disabled={isSubmitting}
           aria-label="Cerrar"
           className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 transition"
         >
@@ -143,14 +162,24 @@ export const InstitutionalVerificationModal: React.FC<InstitutionalVerificationM
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-2">
-              Constancia de CUIT o Estatuto (PDF o Imagen, máx 5MB)
+              Constancia de CUIT o Estatuto (PDF o Imagen, máx 4MB)
             </label>
             <input
               type="file"
               accept=".pdf,image/jpeg,image/png"
-              onChange={(e) => setDocumentFile(e.target.files?.[0] || null)}
+              onChange={(e) => {
+                const file = e.target.files?.[0] || null;
+                setDocumentFile(file);
+                setError(null);
+                e.target.value = '';
+              }}
               className="text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
             />
+            {documentFile && (
+              <p className="mt-1.5 text-xs text-slate-600">
+                Archivo seleccionado: <span className="font-semibold">{documentFile.name}</span>
+              </p>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-3">

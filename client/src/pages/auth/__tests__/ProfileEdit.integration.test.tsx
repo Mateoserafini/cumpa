@@ -163,4 +163,22 @@ describe('ProfilePage — Edición de perfil (Happy, Wrong & Edge Cases)', () =>
 
     expect(await screen.findByText('Error temporal del servidor')).toBeInTheDocument();
   });
+
+  it('cierra EditProfileModal con Escape y descarta avatarUrl HTTP no seguro en ProfilePage', async () => {
+    const user = userEvent.setup();
+    vi.mocked(authService.getMe).mockResolvedValueOnce({
+      ...baseUser,
+      avatarUrl: 'http://inseguro.example/avatar.jpg',
+    });
+
+    renderProfile();
+
+    await waitFor(() => expect(screen.getByText('Gonzalo Vega')).toBeInTheDocument());
+    expect(screen.queryByRole('img', { name: 'Gonzalo Vega' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Editar Perfil/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });

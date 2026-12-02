@@ -44,7 +44,6 @@ export const PublisherInfoCard: React.FC<PublisherInfoCardProps> = ({ publisher 
         </div>
       </div>
 
-      {/* Datos del Publicador */}
       <div className="flex items-start gap-4">
         <div className="w-14 h-14 rounded-2xl bg-brand-50 text-brand-700 border border-brand-100 flex items-center justify-center text-xl font-bold uppercase shadow-inner shrink-0">
           {safeAvatarUrl && !avatarFailed ? (
@@ -86,7 +85,6 @@ export const PublisherInfoCard: React.FC<PublisherInfoCardProps> = ({ publisher 
         </div>
       </div>
 
-      {/* Detalle Institucional si aplica */}
       {isInstitution && publisher.institutionalProfile && (
         <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2 text-xs">
           <div className="flex items-center gap-2 text-slate-700 font-semibold">
@@ -124,7 +122,6 @@ export const PublisherInfoCard: React.FC<PublisherInfoCardProps> = ({ publisher 
         </div>
       )}
 
-      {/* Aviso de Privacidad y Seguridad */}
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-start gap-2.5 text-xs text-slate-500 leading-relaxed">
         <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
         <span>

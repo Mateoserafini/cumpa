@@ -9,23 +9,23 @@ import {
 import { validateRequest } from "../../middlewares/validateRequest.middleware";
 import { authenticateToken } from "../../middlewares/auth.middleware";
 import { requireRoles } from "../../middlewares/roles.middleware";
+import { userActionRateLimit } from "../../middlewares/rateLimiter.middleware";
 import { Role } from "@prisma/client";
 
 const router = Router();
+const createReportRateLimit = userActionRateLimit("admin-report", 20);
 
-// Radicar denuncia (cualquier usuario registrado)
 router.post(
   "/reports",
   authenticateToken,
+  createReportRateLimit,
   createReportValidation,
   validateRequest,
   adminController.createReport
 );
 
-// Todas las rutas siguientes requieren rol ADMIN
 router.use(authenticateToken, requireRoles(Role.ADMIN));
 
-// Auditoría de personerías de instituciones y veterinarias
 router.get("/institutions/pending", adminController.getPendingInstitutions);
 router.patch(
   "/institutions/:id/verify",
@@ -34,7 +34,6 @@ router.patch(
   adminController.verifyInstitution
 );
 
-// Gestión y moderación de denuncias
 router.get("/reports", getReportsValidation, validateRequest, adminController.getReports);
 router.patch(
   "/reports/:id/resolve",
@@ -43,7 +42,6 @@ router.patch(
   adminController.resolveReport
 );
 
-// Métricas de plataforma
 router.get("/stats", adminController.getAdminStats);
 
 export default router;

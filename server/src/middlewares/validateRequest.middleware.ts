@@ -1,10 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { validationResult } from "express-validator";
 
-/**
- * Middleware que intercepta los errores acumulados por express-validator
- * y devuelve un status 400 uniforme.
- */
 export function validateRequest(req: Request, res: Response, next: NextFunction): void {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {

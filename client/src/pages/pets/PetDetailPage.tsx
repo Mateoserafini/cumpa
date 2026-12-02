@@ -33,7 +33,6 @@ export const PetDetailPage: React.FC = () => {
 
   useEffect(() => {
     if (!id) return;
-    // Si el usuario cambia de ficha antes de que responda la anterior, esa respuesta se descarta
     const controller = new AbortController();
 
     const fetchAnimal = async () => {
@@ -59,7 +58,6 @@ export const PetDetailPage: React.FC = () => {
     return () => controller.abort();
   }, [id]);
 
-  // Limpia el temporizador del aviso "enlace copiado" si se sale de la página
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
@@ -75,7 +73,6 @@ export const PetDetailPage: React.FC = () => {
           copiedTimerRef.current = setTimeout(() => setCopiedLink(false), 2500);
         })
         .catch(() => {
-          // Portapapeles no disponible en contexto inseguro
         });
     }
   };
@@ -108,7 +105,6 @@ export const PetDetailPage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* Barra de Navegación Superior */}
       <div className="flex items-center justify-between">
         <Link
           to="/explorar"
@@ -142,17 +138,15 @@ export const PetDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Hero Principal con Visor de Fotos */}
       <PetDetailHero
+        key={`hero-${animal.id}`}
         animal={animal}
+        canApply={user?.id !== animal.publisher.id}
         onApplyClick={() => setIsModalOpen(true)}
       />
 
-      {/* Grid de Contenido: Historia, Salud y Publicador */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Columna Izquierda: Historia y Ficha Veterinaria */}
         <div className="lg:col-span-7 space-y-8">
-          {/* Historia y Descripción */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-100 shadow-soft space-y-4">
             <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
               <div className="w-8 h-8 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center">
@@ -168,7 +162,6 @@ export const PetDetailPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Ficha Veterinaria y Sanitaria */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-100 shadow-soft space-y-5">
             <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
               <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
@@ -253,7 +246,6 @@ export const PetDetailPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Columna Derecha: Tarjeta del Publicador */}
         <div className="lg:col-span-5">
           <div className="sticky top-24">
             <PublisherInfoCard publisher={animal.publisher} />
@@ -261,8 +253,8 @@ export const PetDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Modal de Postulación */}
       <AdoptionModal
+        key={`adoption-${animal.id}`}
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         animalId={animal.id}
@@ -271,8 +263,8 @@ export const PetDetailPage: React.FC = () => {
         publisherId={animal.publisher.id}
       />
 
-      {/* Modal de Denuncia */}
       <ReportModal
+        key={`report-${animal.id}`}
         isOpen={isReportModalOpen}
         onClose={() => setIsReportModalOpen(false)}
         targetType="ANIMAL"

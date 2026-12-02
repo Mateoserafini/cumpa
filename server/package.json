@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
+    "postinstall": "prisma generate",
     "email:test": "tsx scripts/test-email.ts",
     "dev": "nodemon --exec tsx src/index.ts",
     "build": "prisma generate && tsc",
@@ -14,6 +15,7 @@
     "db:studio": "prisma studio",
     "db:seed": "prisma db seed",
     "typecheck": "tsc --noEmit",
+    "typecheck:test": "tsc -p tsconfig.test.json",
     "db:deploy": "prisma migrate deploy"
   },
   "keywords": [],

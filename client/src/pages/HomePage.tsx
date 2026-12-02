@@ -9,7 +9,6 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="flex flex-col">
-      {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-b from-brand-50/70 via-white to-slate-50 py-16 sm:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto space-y-6">
@@ -55,7 +54,6 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Características Destacadas */}
       <section className="py-16 bg-white border-y border-slate-200/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">

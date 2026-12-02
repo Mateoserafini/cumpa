@@ -11,16 +11,15 @@ import { validateRequest } from "../../middlewares/validateRequest.middleware";
 import { authenticateToken, optionalAuthenticate } from "../../middlewares/auth.middleware";
 import { requireVerifiedPublisher } from "../../middlewares/roles.middleware";
 import { uploadImages, verifyFileSignatures, MAX_ANIMAL_IMAGES } from "../../config/cloudinary.config";
+import { userActionRateLimit } from "../../middlewares/rateLimiter.middleware";
 
 const router = Router();
+const createAnimalRateLimit = userActionRateLimit("animal-create", 20);
 
-// Catálogo público
 router.get("/", getAnimalsValidation, validateRequest, animalsController.getAnimals);
 
-// Mis publicaciones (privado) - DEBE ir antes de /:id para no ser interpretado como id
 router.get("/my-publications", authenticateToken, animalsController.getMyPublications);
 
-// Ficha técnica individual (pública para estados visibles; el dueño o un admin ven también las pausadas)
 router.get(
   "/:id",
   optionalAuthenticate,
@@ -29,11 +28,11 @@ router.get(
   animalsController.getAnimalById
 );
 
-// Publicar animal (privado - requiere cuenta particular o institucional verificada)
 router.post(
   "/",
   authenticateToken,
   requireVerifiedPublisher,
+  createAnimalRateLimit,
   uploadImages.array("images", MAX_ANIMAL_IMAGES),
   verifyFileSignatures("image"),
   createAnimalValidation,
@@ -41,7 +40,6 @@ router.post(
   animalsController.createAnimal
 );
 
-// Modificar publicación
 router.put(
   "/:id",
   authenticateToken,
@@ -50,7 +48,6 @@ router.put(
   animalsController.updateAnimal
 );
 
-// Modificar estado operativo
 router.patch(
   "/:id/status",
   authenticateToken,
@@ -59,7 +56,6 @@ router.patch(
   animalsController.updateStatus
 );
 
-// Baja lógica
 router.delete(
   "/:id",
   authenticateToken,
