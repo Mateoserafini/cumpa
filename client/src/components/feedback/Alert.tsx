@@ -50,7 +50,7 @@ export const Alert: React.FC<AlertProps> = ({
       )}
     >
       {icon}
-      <div className="flex-1">
+      <div className="flex-1 min-w-0 break-words">
         {title && <h5 className="font-semibold mb-1 text-sm">{title}</h5>}
         <div className="text-xs leading-relaxed">{children}</div>
       </div>
@@ -58,7 +58,7 @@ export const Alert: React.FC<AlertProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="text-current opacity-70 hover:opacity-100 transition p-0.5 rounded-lg hover:bg-black/5"
+          className="shrink-0 text-current opacity-70 hover:opacity-100 transition p-0.5 rounded-lg hover:bg-black/5"
           aria-label="Cerrar alerta"
         >
           <X className="w-4 h-4" />

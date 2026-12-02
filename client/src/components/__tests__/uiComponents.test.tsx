@@ -70,6 +70,15 @@ describe('UI Core Components', () => {
       await user.click(screen.getByRole('button', { name: /Cerrar alerta/i }));
       expect(onClose).toHaveBeenCalledTimes(1);
     });
+
+    it('applies min-w-0 and break-words on content container to avoid horizontal overflow on long unbroken strings', () => {
+      const longToken = 'https://ejemplo.cumpa.org/' + 'a'.repeat(120);
+      render(<Alert variant="error">{longToken}</Alert>);
+
+      const messageEl = screen.getByText(longToken);
+      const contentWrapper = messageEl.parentElement;
+      expect(contentWrapper).toHaveClass('flex-1', 'min-w-0', 'break-words');
+    });
   });
 
   describe('GoogleAuthButton', () => {
