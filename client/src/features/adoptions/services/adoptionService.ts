@@ -35,6 +35,17 @@ export const adoptionService = {
   },
 
   /**
+   * Obtiene todas las postulaciones recibidas en las publicaciones del usuario en una sola consulta.
+   * Endpoint: GET /api/contacts/received
+   */
+  async getReceived(): Promise<AdoptionRequestItem[]> {
+    const response = await apiClient.get<AdoptionRequestItem[]>(
+      ENDPOINTS.CONTACTS.RECEIVED
+    );
+    return response.data;
+  },
+
+  /**
    * Obtiene la bandeja de postulaciones recibidas para un animal publicado.
    * Endpoint: GET /api/contacts/animal/:animalId
    */

@@ -1,5 +1,7 @@
 import type { AnimalSpecies } from '@/features/exploration/types/exploration.types';
 
+export const REPORT_SUBMISSION_WINDOW_DAYS = 7;
+
 export type FollowUpStatus = 'ACTIVO' | 'COMPLETADO' | 'EN_MORA' | 'ALERTA_DISPARADA';
 
 export type ReportStatus = 'PENDIENTE' | 'CUMPLIDO' | 'ATRASADO' | 'INCUMPLIDO';

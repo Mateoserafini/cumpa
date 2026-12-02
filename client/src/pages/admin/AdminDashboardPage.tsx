@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { adminService } from '@/features/admin/services/adminService';
 import { toSafeExternalUrl } from '@/utils/url';
 import type {
@@ -225,7 +225,8 @@ export const AdminDashboardPage: React.FC = () => {
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <AlertTriangle className="w-4 h-4" /> Denuncias ({reports.length})
+          <AlertTriangle className="w-4 h-4" /> Denuncias (
+          {reports.filter((r) => r.status === 'PENDIENTE' || r.status === 'EN_REVISION').length})
         </button>
       </div>
 
@@ -395,7 +396,17 @@ export const AdminDashboardPage: React.FC = () => {
                       {rep.status}
                     </span>
                     <span className="text-xs text-slate-400">
-                      Tipo: {rep.targetType} (ID: {rep.targetId.substring(0, 8)}...)
+                      Tipo: {rep.targetType}{' '}
+                      {rep.targetType === 'ANIMAL' ? (
+                        <Link
+                          to={`/mascotas/${rep.targetId}`}
+                          className="text-brand-600 hover:underline font-medium"
+                        >
+                          (Ver publicación)
+                        </Link>
+                      ) : (
+                        <>(ID: {rep.targetId.substring(0, 8)}...)</>
+                      )}
                     </span>
                   </div>
                   <p className="text-sm font-medium text-slate-800">"{rep.description}"</p>
@@ -405,7 +416,7 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
 
                 {rep.status !== 'RESUELTO' && rep.status !== 'DESESTIMADO' && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
@@ -414,20 +425,35 @@ export const AdminDashboardPage: React.FC = () => {
                     >
                       Desestimar
                     </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      disabled={processingId === rep.id}
-                      onClick={() =>
-                        handleResolveReport(
-                          rep.id,
-                          'RESUELTO',
-                          rep.targetType === 'ANIMAL' ? 'DELETE_ANIMAL' : 'BAN_USER'
-                        )
-                      }
-                    >
-                      Sancionar y Resolver
-                    </Button>
+                    {rep.targetType === 'ANIMAL' ? (
+                      <>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          disabled={processingId === rep.id}
+                          onClick={() => handleResolveReport(rep.id, 'RESUELTO', 'DELETE_ANIMAL')}
+                        >
+                          Eliminar publicación
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          disabled={processingId === rep.id}
+                          onClick={() => handleResolveReport(rep.id, 'RESUELTO', 'BAN_USER')}
+                        >
+                          Banear publicador
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        disabled={processingId === rep.id}
+                        onClick={() => handleResolveReport(rep.id, 'RESUELTO', 'BAN_USER')}
+                      >
+                        Sancionar y Resolver
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>

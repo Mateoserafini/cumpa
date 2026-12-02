@@ -39,6 +39,10 @@ export const InstitutionalVerificationModal: React.FC<InstitutionalVerificationM
       setError('El CUIT es obligatorio.');
       return;
     }
+    if (!documentFile) {
+      setError('Debe adjuntar la constancia documental respaldatoria (PDF o imagen).');
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);

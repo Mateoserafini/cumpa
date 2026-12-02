@@ -61,9 +61,6 @@ export interface PetQueryParams {
   province?: string;
   city?: string;
   search?: string;
-  vaccinated?: boolean;
-  dewormed?: boolean;
-  castrated?: boolean;
 }
 
 /**

@@ -9,7 +9,11 @@ import {
   ShieldCheck,
   Check,
 } from 'lucide-react';
-import type { FollowUpItem, FollowUpReport } from '../types/tracking.types';
+import {
+  REPORT_SUBMISSION_WINDOW_DAYS,
+  type FollowUpItem,
+  type FollowUpReport,
+} from '../types/tracking.types';
 import { SubmitReportModal } from './SubmitReportModal';
 import { trackingService } from '../services/trackingService';
 import { Button } from '@/components/ui/Button';
@@ -36,6 +40,7 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
 
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
+  const [feedbackByReport, setFeedbackByReport] = useState<Record<string, string>>({});
 
   const getStatusBadge = (status: FollowUpReport['status']) => {
     switch (status) {
@@ -70,12 +75,14 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
   const handleReview = async (reportId: string) => {
     setReviewingId(reportId);
     setReviewError(null);
+    const customFeedback = feedbackByReport[reportId]?.trim();
     try {
       await trackingService.reviewReport(
         reportId,
         true,
-        'Reporte evaluado y aprobado en conformidad con el bienestar del animal.'
+        customFeedback || 'Reporte evaluado y aprobado en conformidad con el bienestar del animal.'
       );
+      setFeedbackByReport((prev) => ({ ...prev, [reportId]: '' }));
       if (onRefresh) onRefresh();
     } catch (err: unknown) {
       const apiError = err as Error;
@@ -227,12 +234,33 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
                       </div>
 
                       {report.reviewedByGuardian ? (
-                        <div className="inline-flex items-center gap-1 text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded-lg">
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Auditado y Aprobado por el Tutor</span>
+                        <div className="space-y-2">
+                          <div className="inline-flex items-center gap-1 text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded-lg">
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            <span>Auditado y Aprobado por el Tutor</span>
+                          </div>
+                          {report.guardianFeedback && (
+                            <p className="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-100 text-emerald-900">
+                              <strong className="font-semibold">Devolución del tutor:</strong>{' '}
+                              {report.guardianFeedback}
+                            </p>
+                          )}
                         </div>
                       ) : !isAdopter ? (
-                        <div className="pt-2">
+                        <div className="pt-2 space-y-2">
+                          <input
+                            type="text"
+                            value={feedbackByReport[report.id] || ''}
+                            onChange={(e) =>
+                              setFeedbackByReport((prev) => ({
+                                ...prev,
+                                [report.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Comentario opcional para el adoptante..."
+                            aria-label={`Devolución del tutor para el mes ${report.monthNumber}`}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                          />
                           <Button
                             variant="primary"
                             size="sm"
@@ -259,18 +287,39 @@ export const TrackingTimeline: React.FC<TrackingTimelineProps> = ({
                         : 'El adoptante debe cargar la fotografía mensual antes de la fecha límite.'}
                     </p>
 
-                    {isAdopter && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() =>
-                          setModalState({ isOpen: true, monthNumber: report.monthNumber })
-                        }
-                        leftIcon={<Camera className="w-3.5 h-3.5" />}
-                      >
-                        Subir Reporte Mes {report.monthNumber}
-                      </Button>
-                    )}
+                    {isAdopter && (() => {
+                      const dueTime = new Date(report.dueDate).getTime();
+                      const opensAtMs =
+                        dueTime - REPORT_SUBMISSION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+                      const isWindowOpen = isOverdue || Date.now() >= opensAtMs;
+                      const formattedOpensAt = new Date(opensAtMs).toLocaleDateString('es-AR', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      });
+
+                      if (!isWindowOpen) {
+                        return (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-medium">
+                            <Clock className="w-3.5 h-3.5" />
+                            Disponible desde {formattedOpensAt}
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() =>
+                            setModalState({ isOpen: true, monthNumber: report.monthNumber })
+                          }
+                          leftIcon={<Camera className="w-3.5 h-3.5" />}
+                        >
+                          Subir Reporte Mes {report.monthNumber}
+                        </Button>
+                      );
+                    })()}
                   </div>
                 )}
               </div>
