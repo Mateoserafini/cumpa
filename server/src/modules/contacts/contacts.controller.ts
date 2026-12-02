@@ -34,6 +34,15 @@ export class ContactsController {
     }
   }
 
+  async getReceivedApplications(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const applications = await contactsService.getReceivedApplications(req.user!.id);
+      res.status(200).json(applications);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async updateApplicationStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const requestId = String(req.params.id);

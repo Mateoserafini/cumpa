@@ -247,7 +247,8 @@ export class EmailService {
     reason?: string
   ): Promise<EmailResponse> {
     const isApproved = status === "APROBADA";
-    const color = isApproved ? "#059669" : "#dc2626";
+    const isRejectedOrCancelled = status === "RECHAZADA" || status === "CANCELADA";
+    const color = isApproved ? "#059669" : isRejectedOrCancelled ? "#dc2626" : "#d97706";
     const safeApplicantName = escapeHtml(applicantName);
     const safeAnimalName = escapeHtml(animalName);
     const safeStatus = escapeHtml(status);

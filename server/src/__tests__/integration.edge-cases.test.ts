@@ -183,8 +183,9 @@ describe("Integration Tests — Domain Happy Paths, Wrong Paths & Edge Cases", (
       const wrongModality = await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${applicantToken}`)
-        .send({ ...basePayload, type: Modality.TRANSITO });
+        .send({ ...basePayload, type: Modality.TRANSITO_TEMPORARIO });
       expect(wrongModality.status).toBe(400);
+      expect(wrongModality.body.message).toMatch(/modalidad/i);
 
       // Primera postulación válida
       const firstApply = await request(app)

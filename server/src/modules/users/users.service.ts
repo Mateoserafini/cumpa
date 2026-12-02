@@ -179,6 +179,13 @@ export class UsersService {
       }
     }
 
+    if (!documentFile && !existingProfile?.documentUrl) {
+      throw new HttpError(
+        400,
+        "Debe adjuntar la constancia documental respaldatoria (CUIT o personería jurídica) en formato PDF o imagen."
+      );
+    }
+
     // Subir comprobante como documento PRIVADO: solo se accede con URL firmada temporal
     let documentUrl: string | undefined;
     if (documentFile) {

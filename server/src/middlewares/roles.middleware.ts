@@ -49,7 +49,7 @@ export async function requireVerifiedPublisher(
     where: { userId: req.user.id },
   });
 
-  if (!profile || profile.verificationStatus !== "APROBADA") {
+  if (!profile || profile.deletedAt !== null || profile.verificationStatus !== "APROBADA") {
     return next(
       new HttpError(
         403,
