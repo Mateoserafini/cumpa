@@ -25,21 +25,12 @@ export interface LoginInput {
   password: string;
 }
 
-/** Vigencia del enlace de verificación de cuenta. */
 export const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
-/** Vigencia del enlace de restablecimiento de contraseña. */
 export const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 
-/**
- * Hash bcrypt de una contraseña aleatoria: se compara contra él cuando el usuario no existe,
- * para que la respuesta tarde lo mismo y no revele qué emails están registrados.
- */
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync("cumpa-dummy-password-for-timing-1", 10);
 
 export class AuthService {
-  /**
-   * Genera un token JWT para un usuario (incluye la versión de sesión para poder revocarlo).
-   */
   public generateToken(user: Pick<User, "id" | "email" | "role"> & { tokenVersion?: number }): string {
     const secret = getJwtSecret();
     const expiresIn = (process.env.JWT_EXPIRES_IN || "7d") as jwt.SignOptions["expiresIn"];
@@ -54,9 +45,6 @@ export class AuthService {
     return jwt.sign(payload, secret, { expiresIn, algorithm: JWT_ALGORITHM });
   }
 
-  /**
-   * Registro de un nuevo usuario
-   */
   async register(data: RegisterInput): Promise<{ message: string; userId: string }> {
     const existingUser = await prisma.user.findFirst({
       where: {
@@ -88,7 +76,6 @@ export class AuthService {
       },
     });
 
-    // Despacho de email de verificación (await para asegurar entrega en entornos Serverless como Vercel)
     try {
       const emailRes = await emailService.sendVerificationEmail(
         newUser.email,
@@ -111,9 +98,6 @@ export class AuthService {
     };
   }
 
-  /**
-   * Inicio de sesión tradicional con credenciales
-   */
   async login(
     data: LoginInput,
     clientIp: string = "127.0.0.1"
@@ -132,7 +116,6 @@ export class AuthService {
       throw new HttpError(400, "Credenciales inválidas. Verifique su email y contraseña.");
     }
 
-    // 1. Verificar si la IP/email superó los intentos fallidos permitidos
     if (await loginRateLimiter.isBlocked(clientIp, data.email)) {
       throw new HttpError(429, LOGIN_BLOCKED_MESSAGE);
     }
@@ -144,7 +127,6 @@ export class AuthService {
       },
     });
 
-    // Se compara siempre contra un hash (real o ficticio) para no filtrar por tiempo de respuesta
     const isMatch = await bcrypt.compare(data.password, user?.passwordHash || DUMMY_PASSWORD_HASH);
 
     if (!user || !user.passwordHash || !isMatch) {
@@ -152,7 +134,6 @@ export class AuthService {
       throw new HttpError(401, "Credenciales inválidas. Verifique su email y contraseña.");
     }
 
-    // 2. Exigir correo verificado para cuentas registradas por flujo tradicional (no Google)
     if (!user.isEmailVerified) {
       throw new HttpError(
         403,
@@ -161,7 +142,6 @@ export class AuthService {
       );
     }
 
-    // 3. Autenticación exitosa: resetear contador de fallos
     await loginRateLimiter.reset(clientIp, data.email);
 
     const token = this.generateToken(user);
@@ -179,9 +159,6 @@ export class AuthService {
     };
   }
 
-  /**
-   * Verificación de correo electrónico con token
-   */
   async verifyEmail(token: string): Promise<{ message: string; verified: boolean }> {
     if (!isOneTimeTokenFormat(token)) {
       throw new HttpError(400, "El token de verificación es inválido o ya fue utilizado.");
@@ -220,9 +197,6 @@ export class AuthService {
     };
   }
 
-  /**
-   * Solicitud de restablecimiento de contraseña
-   */
   async forgotPassword(email: string): Promise<{ message: string }> {
     const user =
       typeof email === "string"
@@ -252,17 +226,12 @@ export class AuthService {
       }
     }
 
-    // Respuesta neutra por seguridad (anti-enumeración de usuarios)
     return {
       message: "Si la dirección de correo coincide con una cuenta activa, recibirá las instrucciones para restablecer su clave.",
     };
   }
 
-  /**
-   * Aplicación del nuevo password con token
-   */
   async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
-    // Defensa en profundidad: aunque la validación ya lo exige, nunca pasar a Prisma algo que no sea un token.
     if (!isOneTimeTokenFormat(token) || typeof newPassword !== "string") {
       throw new HttpError(400, "El token de restablecimiento es inválido o ha expirado.");
     }
@@ -288,19 +257,16 @@ export class AuthService {
         passwordHash,
         resetPasswordToken: null,
         resetPasswordExpires: null,
-        // Cierra todas las sesiones abiertas (JWT emitidos antes del cambio)
         tokenVersion: { increment: 1 },
       },
     });
 
-    // Despacho de correo de confirmación de clave actualizada (await para entornos Serverless)
     try {
       await emailService.sendPasswordChangedNotice(user.email, user.name);
     } catch (err) {
       console.error("Error al enviar confirmación de cambio de contraseña:", err);
     }
 
-    // Resetear bloqueo de rate limiter para este correo
     await loginRateLimiter.reset(undefined, user.email);
 
     return {
@@ -308,9 +274,6 @@ export class AuthService {
     };
   }
 
-  /**
-   * Reenvío de correo de activación de cuenta
-   */
   async resendVerificationEmail(email: string): Promise<{ message: string }> {
     const user =
       typeof email === "string"
@@ -354,9 +317,6 @@ export class AuthService {
     };
   }
 
-  /**
-   * Obtener perfil actual del usuario autenticado
-   */
   async getMe(userId: string) {
     const user = await prisma.user.findFirst({
       where: { id: userId, deletedAt: null },

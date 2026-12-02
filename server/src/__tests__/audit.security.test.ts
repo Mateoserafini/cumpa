@@ -1,7 +1,3 @@
-/**
- * Tests de regresión de la auditoría de seguridad (noviembre 2026).
- * Cada test cubre un hallazgo concreto; no deben modificarse para "hacerlos pasar".
- */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import request from "supertest";
 import jwt from "jsonwebtoken";
@@ -51,7 +47,7 @@ function createMockRes() {
   };
 }
 
-describe("[Auditoría] C1 — Inyección de operadores Prisma en tokens", () => {
+describe("Inyección de operadores Prisma en tokens", () => {
   it("rechaza reset-password con token objeto {not: ''} y NO cambia la contraseña de la víctima", async () => {
     const victim = await seedUser({
       email: "admin-victima@cumpa.org",
@@ -96,7 +92,7 @@ describe("[Auditoría] C1 — Inyección de operadores Prisma en tokens", () => 
   });
 });
 
-describe("[Auditoría] M6 — Tokens de un solo uso hasheados y con vencimiento", () => {
+describe("Tokens de un solo uso hasheados y con vencimiento", () => {
   it("forgot-password guarda solo el hash SHA-256 del token enviado por email", async () => {
     const user = await seedUser({ email: "hash@cumpa.org" });
     const spy = vi.spyOn(emailService, "sendPasswordResetEmail").mockResolvedValue({ id: "x", success: true });
@@ -147,7 +143,7 @@ describe("[Auditoría] M6 — Tokens de un solo uso hasheados y con vencimiento"
   });
 });
 
-describe("[Auditoría] A3/M2 — JWT: secreto robusto, algoritmo fijo y revocación", () => {
+describe("JWT: secreto robusto, algoritmo fijo y revocación", () => {
   it("en producción rechaza un JWT_SECRET corto o el valor de ejemplo, y acepta uno robusto", () => {
     process.env.NODE_ENV = "production";
     process.env.JWT_SECRET = "corto";
@@ -206,7 +202,7 @@ describe("[Auditoría] A3/M2 — JWT: secreto robusto, algoritmo fijo y revocaci
   });
 });
 
-describe("[Auditoría] A1/M4 — Google OAuth", () => {
+describe("Google OAuth", () => {
   const baseProfile = {
     id: "google-123",
     displayName: "Víctima Real",
@@ -280,7 +276,7 @@ describe("[Auditoría] A1/M4 — Google OAuth", () => {
   });
 });
 
-describe("[Auditoría] M1 — Rate limiting persistente y en endpoints que envían emails", () => {
+describe("Rate limiting persistente y en endpoints que envían emails", () => {
   it("bloquea el registro masivo desde una IP (6.º intento → 429)", async () => {
     vi.spyOn(emailService, "sendVerificationEmail").mockResolvedValue({ id: "x", success: true });
     const statuses: number[] = [];
@@ -359,7 +355,7 @@ describe("[Auditoría] M1 — Rate limiting persistente y en endpoints que enví
   });
 });
 
-describe("[Auditoría] L3/M5 — Archivos: tipo real y documentos privados", () => {
+describe("Archivos: tipo real y documentos privados", () => {
   it("detecta el tipo real por magic bytes", () => {
     expect(detectFileType(fakeJpeg())).toBe("jpeg");
     expect(detectFileType(fakePdf())).toBe("pdf");
@@ -430,7 +426,7 @@ describe("[Auditoría] L3/M5 — Archivos: tipo real y documentos privados", () 
   });
 });
 
-describe("[Auditoría] Validaciones de entrada endurecidas", () => {
+describe("Validaciones de entrada endurecidas", () => {
   it("avatarUrl y websiteUrl deben ser https", async () => {
     const user = await seedUser({ role: Role.INSTITUCION });
     const token = generateTestToken(user);
@@ -492,7 +488,7 @@ describe("[Auditoría] Validaciones de entrada endurecidas", () => {
   });
 });
 
-describe("[Auditoría] Manejo de errores, CORS y logs", () => {
+describe("Manejo de errores, CORS y logs", () => {
   it("un origen no permitido por CORS recibe 403 (no 500)", async () => {
     process.env.FRONTEND_URL = "https://cumpa.vercel.app";
     const res = await request(app).get("/api/animals").set("Origin", "https://evil.example");
@@ -535,7 +531,7 @@ describe("[Auditoría] Manejo de errores, CORS y logs", () => {
   });
 });
 
-describe("[Auditoría] A2 — Guarda de entorno del seed", () => {
+describe("Guarda de entorno del seed", () => {
   it("bloquea el seed en producción y contra bases remotas, salvo ALLOW_SEED=1", () => {
     expect(getSeedBlockReason({ NODE_ENV: "production" } as any)).toMatch(/production/);
     expect(getSeedBlockReason({ DATABASE_URL: "postgresql://u:p@ep-x.sa-east-1.aws.neon.tech/db" } as any)).toMatch(/remota/);
@@ -545,7 +541,7 @@ describe("[Auditoría] A2 — Guarda de entorno del seed", () => {
   });
 });
 
-describe("[Auditoría] L1 — Login sin filtrar existencia de cuentas", () => {
+describe("Login sin filtrar existencia de cuentas", () => {
   it("email inexistente y contraseña incorrecta responden igual (401, mismo mensaje)", async () => {
     const user = await seedUser({ email: "existe@cumpa.org" });
     const wrongPass = await request(app).post("/api/auth/login").send({ email: user.email, password: "Incorrecta1" });
@@ -563,7 +559,7 @@ describe("[Auditoría] L1 — Login sin filtrar existencia de cuentas", () => {
   });
 });
 
-describe("[Auditoría] Verificación institucional", () => {
+describe("Verificación institucional", () => {
   it("una institución con CUIT aprobado no puede volver a solicitar ni sube archivos en vano", async () => {
     const inst = await seedUser({ role: Role.INSTITUCION });
     seedInstitutionalProfile(inst.id, { verificationStatus: VerificationStatus.APROBADA, cuit: "30111111118" });

@@ -82,8 +82,6 @@ export class AuthController {
       }
       const token = authService.generateToken(user);
       const nonce = (req as Request & { oauthNonce?: string }).oauthNonce || "";
-      // El token viaja en el fragmento (#): el navegador no lo envía al servidor ni queda en
-      // logs de Vercel/proxies. El nonce permite al frontend verificar que el login lo inició él.
       const fragment = new URLSearchParams({ token, nonce }).toString();
       res.redirect(`${frontendUrl}/oauth-success#${fragment}`);
     } catch (error) {

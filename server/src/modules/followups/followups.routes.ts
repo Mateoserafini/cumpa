@@ -11,13 +11,10 @@ import { uploadImages, verifyFileSignatures } from "../../config/cloudinary.conf
 
 const router = Router();
 
-// Listado de seguimientos donde soy adoptante
 router.get("/as-adopter", authenticateToken, followUpsController.getAsAdopter);
 
-// Listado de seguimientos donde soy tutor publicador
 router.get("/as-guardian", authenticateToken, followUpsController.getAsGuardian);
 
-// Detalle del expediente y cronograma de 6 meses
 router.get(
   "/:id",
   authenticateToken,
@@ -26,7 +23,6 @@ router.get(
   followUpsController.getFollowUpById
 );
 
-// Carga obligatoria del reporte fotográfico mensual por parte del adoptante
 router.post(
   "/:followUpId/report/:monthNumber",
   authenticateToken,
@@ -37,7 +33,6 @@ router.post(
   followUpsController.submitMonthlyReport
 );
 
-// Revisión y conformidad por parte del tutor rescatista
 router.patch(
   "/report/:reportId/review",
   authenticateToken,

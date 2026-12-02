@@ -10,10 +10,6 @@ function extractBearerToken(req: Request): string | null {
   return authHeader && authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] || null : null;
 }
 
-/**
- * Verifica firma, algoritmo y vigencia del JWT, y que la sesión no haya sido revocada
- * (tokenVersion). Devuelve el usuario activo o lanza HttpError 401.
- */
 async function resolveUserFromToken(token: string) {
   let decoded: JwtUserPayload;
   try {
@@ -56,9 +52,6 @@ async function resolveUserFromToken(token: string) {
   return safeUser;
 }
 
-/**
- * Verifica el JWT del header Authorization y carga el usuario activo en req.user.
- */
 export async function authenticateToken(
   req: Request,
   _res: Response,
@@ -77,10 +70,6 @@ export async function authenticateToken(
   }
 }
 
-/**
- * Igual que authenticateToken pero no exige sesión: si el token falta o es inválido,
- * la petición sigue como anónima (req.user queda sin definir).
- */
 export async function optionalAuthenticate(
   req: Request,
   _res: Response,

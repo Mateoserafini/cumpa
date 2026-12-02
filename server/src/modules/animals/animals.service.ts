@@ -16,7 +16,6 @@ import {
 } from "@prisma/client";
 import { AuthUser } from "../../types";
 
-/** Estados visibles para cualquier visitante en la ficha pública. */
 export const PUBLIC_ANIMAL_STATUSES: AnimalStatus[] = [
   AnimalStatus.DISPONIBLE,
   AnimalStatus.EN_PROCESO,
@@ -65,9 +64,6 @@ export interface CreateAnimalDto {
 }
 
 export class AnimalsService {
-  /**
-   * Catálogo paginado con filtros facetados
-   */
   async getAnimals(query: FilterAnimalsQuery) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(query.limit) || 12));
@@ -76,7 +72,6 @@ export class AnimalsService {
     const where: Prisma.AnimalWhereInput = {
       deletedAt: null,
       status: { in: [AnimalStatus.DISPONIBLE, AnimalStatus.EN_PROCESO] },
-      // Las publicaciones de cuentas dadas de baja o sancionadas no se muestran
       publisher: { deletedAt: null },
     };
 
@@ -165,9 +160,6 @@ export class AnimalsService {
     };
   }
 
-  /**
-   * Ficha técnica y galería completa de un animal
-   */
   async getAnimalById(id: string, viewer?: Pick<AuthUser, "id" | "role">) {
     const animal = await prisma.animal.findFirst({
       where: { id, deletedAt: null },
@@ -205,7 +197,6 @@ export class AnimalsService {
     const isOwner = viewer?.id === animal.publisherId;
     const isAdmin = viewer?.role === Role.ADMIN;
 
-    // Pausadas/canceladas o de cuentas sancionadas: solo las ven su dueño o un administrador
     const publisherBanned = Boolean((animal.publisher as { deletedAt?: Date | null }).deletedAt);
     if (!isOwner && !isAdmin && (!PUBLIC_ANIMAL_STATUSES.includes(animal.status) || publisherBanned)) {
       throw new HttpError(404, "Publicación del animal no encontrada o inactiva.");
@@ -217,9 +208,6 @@ export class AnimalsService {
     return { ...animal, publisher };
   }
 
-  /**
-   * Listado de animales publicados por el usuario actual
-   */
   async getMyPublications(userId: string) {
     const animals = await prisma.animal.findMany({
       where: {
@@ -247,9 +235,6 @@ export class AnimalsService {
     }));
   }
 
-  /**
-   * Alta de nueva publicación con subida de fotografías
-   */
   async createAnimal(
     publisherId: string,
     data: CreateAnimalDto,
@@ -313,7 +298,6 @@ export class AnimalsService {
       return newAnimal;
     });
     } catch (err) {
-      // Si falla la base, se eliminan las imágenes ya subidas para no dejar archivos huérfanos
       await Promise.allSettled(imagesToUpload.map((img) => deleteFromCloudinary(img.publicId)));
       throw err;
     }
@@ -328,9 +312,6 @@ export class AnimalsService {
     };
   }
 
-  /**
-   * Modificación de atributos de una publicación
-   */
   async updateAnimal(
     animalId: string,
     userId: string,
@@ -394,9 +375,6 @@ export class AnimalsService {
     };
   }
 
-  /**
-   * Cambio de estado operativo del animal
-   */
   async updateStatus(
     animalId: string,
     userId: string,
@@ -419,7 +397,6 @@ export class AnimalsService {
       throw new HttpError(409, "El estado de un animal adoptado lo gestiona el proceso de postulación.");
     }
 
-    // Fin de un tránsito temporario: el animal vuelve a estar disponible para adopción
     if (animal.status === AnimalStatus.EN_TRANSITO && status !== AnimalStatus.DISPONIBLE) {
       throw new HttpError(
         409,
@@ -437,7 +414,6 @@ export class AnimalsService {
       }
 
       if (animal.status === AnimalStatus.EN_TRANSITO) {
-        // Se cierra el seguimiento del tránsito: un nuevo adoptante tendrá su propio seguimiento
         await tx.followUp.updateMany({
           where: { animalId, status: { in: ACTIVE_FOLLOWUP_STATUSES }, deletedAt: null },
           data: { status: FollowUpStatus.COMPLETADO },
@@ -461,9 +437,6 @@ export class AnimalsService {
     };
   }
 
-  /**
-   * Baja lógica (soft-delete) de la publicación
-   */
   async deleteAnimal(animalId: string, userId: string, userRole: Role) {
     const animal = await prisma.animal.findFirst({
       where: { id: animalId, deletedAt: null },
@@ -502,7 +475,6 @@ export class AnimalsService {
     };
   }
 
-  /** Cancela las postulaciones activas de un animal y devuelve a quién hay que avisar. */
   private async cancelActiveApplications(
     tx: Prisma.TransactionClient,
     animalId: string,

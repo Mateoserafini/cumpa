@@ -1,7 +1,6 @@
 import { body, query, param } from "express-validator";
 import { Species, Sex, Size, AgeCategory, Modality, AnimalStatus } from "@prisma/client";
 
-// En Express 5 un parámetro repetido (?species=A&species=B) llega como array: se exige string.
 const queryText = (name: string) =>
   query(name).optional().isString().withMessage(`El filtro ${name} es inválido.`).bail().trim().isLength({ max: 100 });
 
@@ -22,7 +21,6 @@ export const animalIdParamValidation = [
   param("id").isUUID().withMessage("El ID de la publicación no es válido."),
 ];
 
-/** Booleano de formulario multipart: acepta true/false, "true"/"false", "1"/"0". */
 const optionalBoolean = (name: string) =>
   body(name)
     .optional()

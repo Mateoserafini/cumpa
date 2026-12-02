@@ -106,12 +106,10 @@ describe("Unit Tests — Utils & Middlewares (Happy Paths, Wrong Paths & Edge Ca
 
       expect(await limiter.isBlocked("10.0.0.1", email)).toBe(true);
 
-      // El middleware deja pasar una IP sin intentos previos...
       const freshNext = vi.fn();
       await loginRateLimiterMiddleware({ ip: "127.0.0.99", socket: {}, body: { email } } as any, createMockRes(), freshNext);
       expect(freshNext).toHaveBeenCalledWith();
 
-      // ...y rechaza con 429 la IP bloqueada
       const blockedNext = vi.fn();
       await loginRateLimiterMiddleware({ ip: "10.0.0.1", socket: {}, body: { email } } as any, createMockRes(), blockedNext);
       expect(blockedNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 429 }));
@@ -125,7 +123,6 @@ describe("Unit Tests — Utils & Middlewares (Happy Paths, Wrong Paths & Edge Ca
       expect(await limiter.isBlocked("10.0.0.1", "user@test.com")).toBe(true);
       expect(await limiter.isBlocked("10.0.0.2", "user@test.com")).toBe(false);
 
-      // Avanzar más de 15 minutos
       vi.setSystemTime(Date.now() + 15 * 60 * 1000 + 1000);
       expect(await limiter.isBlocked("10.0.0.1", "user@test.com")).toBe(false);
       expect(await limiter.getAttempts("10.0.0.1", "user@test.com")).toBe(0);

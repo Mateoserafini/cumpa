@@ -32,7 +32,6 @@ export function generateTestToken(user: { id: string; email: string; role: Role;
   );
 }
 
-/** Token de un solo uso con el formato real (hex de 64), para sembrar en tests. */
 export function makeOneTimeToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
@@ -54,7 +53,6 @@ export async function seedUser(overrides: Partial<MockUser> = {}): Promise<MockU
     address: overrides.address || "Calle 123",
     avatarUrl: overrides.avatarUrl || null,
     isEmailVerified: overrides.isEmailVerified !== undefined ? overrides.isEmailVerified : true,
-    // Igual que en producción, en la base se guarda el hash del token (el test usa el valor en claro)
     verificationToken: overrides.verificationToken ? hashToken(overrides.verificationToken) : null,
     verificationExpires:
       overrides.verificationExpires !== undefined
@@ -132,7 +130,6 @@ export function seedAnimal(
 
   db.animals.push(animal);
 
-  // Add at least one default image
   db.animalImages.push({
     id: crypto.randomUUID(),
     animalId: animal.id,
@@ -167,7 +164,6 @@ export function seedReport(reporterId: string, overrides: Partial<MockReport> = 
   return report;
 }
 
-/** Buffer con firma JPEG real (magic bytes FF D8 FF) para simular una foto subida. */
 export function fakeJpeg(label: string = "foto"): Buffer {
   return Buffer.concat([
     Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]),
@@ -175,7 +171,6 @@ export function fakeJpeg(label: string = "foto"): Buffer {
   ]);
 }
 
-/** Buffer con firma PDF real ("%PDF-") para simular una constancia subida. */
 export function fakePdf(label: string = "constancia"): Buffer {
   return Buffer.from(`%PDF-1.4\n% cumpa-test-${label}\n`);
 }

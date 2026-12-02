@@ -116,7 +116,6 @@ describe("Integration Tests — Security, CORS, Routing & Email Links", () => {
       delete process.env.SMTP_USER;
       delete process.env.SMTP_PASS;
       process.env.FRONTEND_URL = "https://cumpa-prod.vercel.app/, https://otro-dominio.com";
-      // El HTML de los emails en modo mock solo se imprime en desarrollo local
       const previousNodeEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = "development";
       emailService.reset();

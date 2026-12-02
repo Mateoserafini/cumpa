@@ -54,7 +54,6 @@ describe("Integration Tests — Domain Happy Paths, Wrong Paths & Edge Cases", (
         resetPasswordExpires: new Date(Date.now() + 3600_000),
       });
 
-      // Provocar 3 intentos fallidos para activar bloqueo 429
       for (let i = 0; i < 3; i++) {
         await request(app)
           .post("/api/auth/login")
@@ -66,13 +65,11 @@ describe("Integration Tests — Domain Happy Paths, Wrong Paths & Edge Cases", (
         .send({ email: user.email, password: "Password123!" });
       expect(blockedRes.status).toBe(429);
 
-      // Restablecer contraseña limpia el rate limiter
       const resetRes = await request(app)
         .post("/api/auth/reset-password")
         .send({ token: validResetToken, newPassword: "NuevaPassword123!" });
       expect(resetRes.status).toBe(200);
 
-      // Ahora el login con la nueva contraseña debe funcionar
       const loginOk = await request(app)
         .post("/api/auth/login")
         .send({ email: user.email, password: "NuevaPassword123!" });
@@ -172,14 +169,12 @@ describe("Integration Tests — Domain Happy Paths, Wrong Paths & Edge Cases", (
         hasYard: true,
       };
 
-      // Auto-postulación
       const selfApply = await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${ownerToken}`)
         .send(basePayload);
       expect(selfApply.status).toBe(400);
 
-      // Modalidad incompatible
       const wrongModality = await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${applicantToken}`)
@@ -187,21 +182,18 @@ describe("Integration Tests — Domain Happy Paths, Wrong Paths & Edge Cases", (
       expect(wrongModality.status).toBe(400);
       expect(wrongModality.body.message).toMatch(/modalidad/i);
 
-      // Primera postulación válida
       const firstApply = await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${applicantToken}`)
         .send(basePayload);
       expect(firstApply.status).toBe(201);
 
-      // Doble postulación activa
       const duplicateApply = await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${applicantToken}`)
         .send(basePayload);
       expect(duplicateApply.status).toBe(409);
 
-      // Postulación a animal ya adoptado
       const adoptedApply = await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${applicantToken}`)
@@ -242,7 +234,6 @@ describe("Integration Tests — Domain Happy Paths, Wrong Paths & Edge Cases", (
         });
       expect(apply2.status).toBe(201);
 
-      // Aprobar la primera
       const approveRes = await request(app)
         .patch(`/api/contacts/${apply1.body.requestId}/status`)
         .set("Authorization", `Bearer ${generateTestToken(owner)}`)
@@ -251,21 +242,17 @@ describe("Integration Tests — Domain Happy Paths, Wrong Paths & Edge Cases", (
       expect(approveRes.body.followUpCreated).toBe(true);
       expect(approveRes.body.followUpId).toBeDefined();
 
-      // La segunda debe quedar CANCELADA automáticamente
       const secondReq = db.adoptionRequests.find((r) => r.id === apply2.body.requestId);
       expect(secondReq?.status).toBe("CANCELADA");
 
-      // Deben haberse creado exactamente 6 reportes mensuales
       const reports = db.followUpReports.filter((r) => r.followUpId === approveRes.body.followUpId);
       expect(reports).toHaveLength(6);
 
-      // Un tercero no involucrado no puede ver el expediente
       const forbiddenDetail = await request(app)
         .get(`/api/followups/${approveRes.body.followUpId}`)
         .set("Authorization", `Bearer ${generateTestToken(stranger)}`);
       expect(forbiddenDetail.status).toBe(403);
 
-      // Mes fuera de rango (mes 7) debe ser rechazado con 400
       const invalidMonth = await request(app)
         .post(`/api/followups/${approveRes.body.followUpId}/report/7`)
         .set("Authorization", `Bearer ${generateTestToken(applicant1)}`)

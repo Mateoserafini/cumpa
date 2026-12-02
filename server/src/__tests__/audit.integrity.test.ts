@@ -1,7 +1,3 @@
-/**
- * Tests de regresión de la auditoría: integridad de datos, reglas de negocio y crons.
- * Cada test cubre un hallazgo concreto; no deben modificarse para "hacerlos pasar".
- */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import request from "supertest";
 import crypto from "crypto";
@@ -99,7 +95,7 @@ function seedFollowUp(params: {
   return { followUpId, reportIds };
 }
 
-describe("[Auditoría] Postulaciones: condiciones de carrera y atomicidad", () => {
+describe("Postulaciones: condiciones de carrera y atomicidad", () => {
   it("dos aprobaciones simultáneas del mismo animal: una gana (200) y la otra recibe 409", async () => {
     const publisher = await seedUser();
     const a1 = await seedUser();
@@ -206,7 +202,6 @@ describe("[Auditoría] Postulaciones: condiciones de carrera y atomicidad", () =
     const reports = db.followUpReports.sort((a, b) => a.monthNumber - b.monthNumber);
     expect(reports).toHaveLength(6);
     for (const report of reports) {
-      // 23:59:59.999 en Argentina = 02:59:59.999 UTC
       expect(report.dueDate.getUTCHours()).toBe(2);
       expect(report.dueDate.getUTCMinutes()).toBe(59);
       expect(report.dueDate.getTime()).toBe(endOfDayAR(report.dueDate).getTime());
@@ -214,7 +209,7 @@ describe("[Auditoría] Postulaciones: condiciones de carrera y atomicidad", () =
   });
 });
 
-describe("[Auditoría] Ciclo de vida de tránsitos y publicaciones", () => {
+describe("Ciclo de vida de tránsitos y publicaciones", () => {
   it("un tránsito puede finalizar (EN_TRANSITO → DISPONIBLE) y luego el animal tiene una adopción con nuevo seguimiento", async () => {
     const publisher = await seedUser();
     const transitante = await seedUser();
@@ -299,7 +294,7 @@ describe("[Auditoría] Ciclo de vida de tránsitos y publicaciones", () => {
   });
 });
 
-describe("[Auditoría] Sanciones de moderación", () => {
+describe("Sanciones de moderación", () => {
   it("BAN_USER oculta sus publicaciones, cancela postulaciones, revoca su sesión y no puede repetirse", async () => {
     const admin = await seedUser({ role: Role.ADMIN });
     const offender = await seedUser();
@@ -363,7 +358,7 @@ describe("[Auditoría] Sanciones de moderación", () => {
   });
 });
 
-describe("[Auditoría] Reportes mensuales de seguimiento", () => {
+describe("Reportes mensuales de seguimiento", () => {
   async function setup(dueInDays: number, followUpStatus: FollowUpStatus = FollowUpStatus.ACTIVO) {
     const guardian = await seedUser();
     const adopter = await seedUser();
@@ -428,7 +423,7 @@ describe("[Auditoría] Reportes mensuales de seguimiento", () => {
   });
 });
 
-describe("[Auditoría] Crons idempotentes", () => {
+describe("Crons idempotentes", () => {
   it("dos ejecuciones simultáneas del recordatorio envían un solo email por reporte", async () => {
     const guardian = await seedUser();
     const adopter = await seedUser();
@@ -537,9 +532,8 @@ describe("[Auditoría] Crons idempotentes", () => {
   });
 });
 
-describe("[Auditoría] Fechas en hora argentina", () => {
+describe("Fechas en hora argentina", () => {
   it("formatDateAR no depende de la zona horaria del servidor (UTC en Vercel)", () => {
-    // 10/03/2026 01:30 UTC = 09/03/2026 22:30 en Argentina
     expect(formatDateAR(new Date("2026-03-10T01:30:00Z"))).toBe("09/03/2026");
   });
 

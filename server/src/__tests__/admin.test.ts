@@ -93,7 +93,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
       const inDbAnimal = db.animals.find((a) => a.id === deletedAnimal.id);
       if (inDbAnimal) inDbAnimal.deletedAt = new Date();
 
-      // Descripción corta
       const shortDesc = await request(app)
         .post("/api/admin/reports")
         .set("Authorization", `Bearer ${regularToken}`)
@@ -105,7 +104,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
         });
       expect(shortDesc.status).toBe(400);
 
-      // Auto-denuncia
       const selfReport = await request(app)
         .post("/api/admin/reports")
         .set("Authorization", `Bearer ${regularToken}`)
@@ -117,7 +115,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
         });
       expect(selfReport.status).toBe(400);
 
-      // Animal dado de baja lógicamente
       const deletedTarget = await request(app)
         .post("/api/admin/reports")
         .set("Authorization", `Bearer ${regularToken}`)
@@ -129,7 +126,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
         });
       expect(deletedTarget.status).toBe(404);
 
-      // Denuncia válida contra usuario activo
       const validUserReport = await request(app)
         .post("/api/admin/reports")
         .set("Authorization", `Bearer ${regularToken}`)
@@ -152,7 +148,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
         verificationStatus: VerificationStatus.PENDIENTE,
       });
 
-      // 1. Listar pendientes
       const listRes = await request(app)
         .get("/api/admin/institutions/pending")
         .set("Authorization", `Bearer ${adminToken}`);
@@ -161,7 +156,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
       expect(Array.isArray(listRes.body)).toBe(true);
       expect(listRes.body.some((p: any) => p.id === profile.id)).toBe(true);
 
-      // 2. Dictaminar aprobación
       const verifyRes = await request(app)
         .patch(`/api/admin/institutions/${profile.id}/verify`)
         .set("Authorization", `Bearer ${adminToken}`)
@@ -189,7 +183,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
         reason: ReportReason.ESTAFA,
       });
 
-      // Listar
       const listRes = await request(app)
         .get("/api/admin/reports")
         .set("Authorization", `Bearer ${adminToken}`);
@@ -197,7 +190,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
       expect(listRes.status).toBe(200);
       expect(listRes.body.total).toBeGreaterThanOrEqual(1);
 
-      // Resolver con acción sancionatoria
       const resolveRes = await request(app)
         .patch(`/api/admin/reports/${report.id}/resolve`)
         .set("Authorization", `Bearer ${adminToken}`)
@@ -228,7 +220,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
         reason: ReportReason.ESTAFA,
       });
 
-      // Desestimada con sanción -> 400
       const dismissWithAction = await request(app)
         .patch(`/api/admin/reports/${userReport.id}/resolve`)
         .set("Authorization", `Bearer ${adminToken}`)
@@ -239,7 +230,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
         });
       expect(dismissWithAction.status).toBe(400);
 
-      // DELETE_ANIMAL sobre reporte de tipo USER -> 400
       const wrongAction = await request(app)
         .patch(`/api/admin/reports/${userReport.id}/resolve`)
         .set("Authorization", `Bearer ${adminToken}`)
@@ -250,7 +240,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
         });
       expect(wrongAction.status).toBe(400);
 
-      // BAN_USER válido
       const banRes = await request(app)
         .patch(`/api/admin/reports/${userReport.id}/resolve`)
         .set("Authorization", `Bearer ${adminToken}`)
@@ -261,13 +250,11 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
         });
       expect(banRes.status).toBe(200);
 
-      // El JWT del usuario baneado queda inválido inmediatamente (401)
       const meAfterBan = await request(app)
         .get("/api/auth/me")
         .set("Authorization", `Bearer ${badUserToken}`);
       expect(meAfterBan.status).toBe(401);
 
-      // Re-resolver denuncia ya resuelta -> 409
       const doubleResolve = await request(app)
         .patch(`/api/admin/reports/${userReport.id}/resolve`)
         .set("Authorization", `Bearer ${adminToken}`)
@@ -277,7 +264,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
         });
       expect(doubleResolve.status).toBe(409);
 
-      // No se puede banear a un ADMIN -> 400
       const adminReport = seedReport(regularUser.id, {
         targetType: ReportTargetType.USER,
         targetId: adminUser.id,
@@ -297,7 +283,6 @@ describe("Admin & Moderation Integration Tests (/api/admin)", () => {
 
   describe("GET /api/admin/stats (Métricas de Plataforma)", () => {
     it("debe devolver las métricas globales calculadas correctamente", async () => {
-      // Sembrar datos para estadísticas
       const publisher = await seedUser();
       seedAnimal(publisher.id, { status: AnimalStatus.DISPONIBLE });
       seedAnimal(publisher.id, { status: AnimalStatus.ADOPTADO });

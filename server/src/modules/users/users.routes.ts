@@ -12,7 +12,6 @@ import { Role } from "@prisma/client";
 
 const router = Router();
 
-// Perfil de usuario (cualquier rol autenticado)
 router.get("/profile", authenticateToken, usersController.getProfile);
 router.put(
   "/profile",
@@ -22,7 +21,6 @@ router.put(
   usersController.updateProfile
 );
 
-// Verificación institucional (solo INSTITUCION o VETERINARIA)
 router.post(
   "/institutional-verification",
   authenticateToken,

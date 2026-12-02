@@ -23,11 +23,9 @@ import { createOAuthState, isValidOAuthNonce } from "../../utils/oauthState";
 
 const router = Router();
 
-// Registro e inicio de sesión tradicional (rate limiting persistente compartido entre instancias)
 router.post("/register", registerRateLimit, registerValidation, validateRequest, authController.register);
 router.post("/login", loginRateLimiterMiddleware, loginValidation, validateRequest, authController.login);
 
-// Verificación de email y reseteo de password
 router.get("/verify-email/:token", verifyEmailValidation, validateRequest, authController.verifyEmail);
 router.post(
   "/resend-verification",
@@ -53,10 +51,8 @@ router.post(
   authController.resetPassword
 );
 
-// Sesión actual
 router.get("/me", authenticateToken, authController.getMe);
 
-// Google OAuth 2.0
 function isGoogleConfigured(): boolean {
   return Boolean(
     process.env.GOOGLE_CLIENT_ID &&
@@ -73,8 +69,6 @@ router.get("/google", (req, res, next) => {
     });
     return;
   }
-  // El navegador genera un nonce, lo guarda en sessionStorage y lo envía aquí.
-  // Viaja firmado dentro del `state` y vuelve al frontend, que lo compara (anti login-CSRF).
   const nonce = req.query.nonce;
   if (!isValidOAuthNonce(nonce)) {
     res.redirect(`${getPrimaryFrontendUrl()}/login?error=oauth_failed`);

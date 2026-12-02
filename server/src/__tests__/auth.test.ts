@@ -32,7 +32,6 @@ describe("Auth Integration Tests (/api/auth)", () => {
       expect(response.body).toHaveProperty("userId");
       expect(response.body.message).toMatch(/éxito/i);
 
-      // Verificar persistencia en base de datos
       const userInDb = db.users.find((u) => u.email === payload.email);
       expect(userInDb).toBeDefined();
       expect(userInDb?.isEmailVerified).toBe(false);
@@ -116,25 +115,21 @@ describe("Auth Integration Tests (/api/auth)", () => {
         isEmailVerified: true,
       });
 
-      // Intento fallido 1
       const res1 = await request(app)
         .post("/api/auth/login")
         .send({ email: user.email, password: "WrongPassword1" });
       expect(res1.status).toBe(401);
 
-      // Intento fallido 2
       const res2 = await request(app)
         .post("/api/auth/login")
         .send({ email: user.email, password: "WrongPassword2" });
       expect(res2.status).toBe(401);
 
-      // Intento fallido 3
       const res3 = await request(app)
         .post("/api/auth/login")
         .send({ email: user.email, password: "WrongPassword3" });
       expect(res3.status).toBe(401);
 
-      // Intento 4: Debe disparar rate limiting (429) inmediatamente
       const res4 = await request(app)
         .post("/api/auth/login")
         .send({ email: user.email, password: "CorrectPassword123!" });
@@ -208,7 +203,6 @@ describe("Auth Integration Tests (/api/auth)", () => {
       expect(resetRes.status).toBe(200);
       expect(resetRes.body.message).toMatch(/actualizada con éxito/i);
 
-      // Ahora el login debe funcionar con la nueva contraseña
       const loginRes = await request(app)
         .post("/api/auth/login")
         .send({
