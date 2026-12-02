@@ -5,6 +5,7 @@ import type { User } from '../types/auth.types';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Alert } from '@/components/feedback/Alert';
+import { useModalBehavior } from '@/hooks/useModalBehavior';
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -42,6 +43,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       setError(null);
     }
   }, [isOpen, user]);
+
+  useModalBehavior(isOpen, onClose, !isSubmitting);
 
   if (!isOpen) return null;
 

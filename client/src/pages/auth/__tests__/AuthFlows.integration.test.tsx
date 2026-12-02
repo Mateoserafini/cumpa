@@ -101,6 +101,79 @@ describe('Auth Flows integration tests', () => {
       await user.click(screen.getByRole('button', { name: /Iniciar Sesión/i }));
       await waitFor(() => expect(screen.getByText('Home destino seguro')).toBeInTheDocument());
     });
+
+    it('shows errorMessage when resendVerification fails and ignores stale refreshUser 401 after login', async () => {
+      const user = userEvent.setup();
+      storage.setToken('stale-jwt');
+
+      let rejectInitialRefresh: (err: unknown) => void = () => {};
+      vi.mocked(authService.getMe).mockImplementationOnce(
+        () => new Promise((_, reject) => { rejectInitialRefresh = reject; })
+      );
+
+      vi.mocked(authService.login)
+        .mockRejectedValueOnce(
+          Object.assign(
+            new Error('Debes verificar tu correo electrónico antes de iniciar sesión.'),
+            { data: { details: { code: 'EMAIL_NOT_VERIFIED' } } }
+          )
+        )
+        .mockImplementationOnce(async () => {
+          storage.setToken('fresh-jwt');
+          return {
+            token: 'fresh-jwt',
+            user: {
+              id: 'u-fresh',
+              email: 'ana@cumpa.org',
+              name: 'Ana Nueva',
+              role: 'PARTICULAR',
+              isEmailVerified: true,
+              avatarUrl: null,
+            },
+          };
+        });
+      vi.mocked(authService.resendVerification).mockRejectedValueOnce(
+        new Error('Límite de reenvío alcanzado.')
+      );
+
+      render(
+        <MemoryRouter initialEntries={['/login']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/login" element={<LoginForm />} />
+              <Route path="/" element={<div>Sesión activa fresca</div>} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      );
+
+      await user.type(screen.getByLabelText(/Correo Electrónico/i), 'ana@cumpa.org');
+      await user.type(screen.getByLabelText(/^Contraseña/i), 'Password1');
+      await user.click(screen.getByRole('button', { name: /Iniciar Sesión/i }));
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: /Reenviar enlace/i })).toBeInTheDocument()
+      );
+      await user.click(screen.getByRole('button', { name: /Reenviar enlace/i }));
+      expect(await screen.findByText('Límite de reenvío alcanzado.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Reenviar enlace/i })).toBeInTheDocument();
+
+      vi.mocked(authService.getMe).mockResolvedValueOnce({
+        id: 'u-fresh',
+        email: 'ana@cumpa.org',
+        name: 'Ana Nueva',
+        role: 'PARTICULAR',
+        isEmailVerified: true,
+      });
+      await user.click(screen.getByRole('button', { name: /Iniciar Sesión/i }));
+      await waitFor(() => expect(screen.getByText('Sesión activa fresca')).toBeInTheDocument());
+
+      rejectInitialRefresh(Object.assign(new Error('Token expirado'), { status: 401 }));
+      await Promise.resolve();
+
+      expect(storage.getToken()).toBe('fresh-jwt');
+      expect(screen.getByText('Sesión activa fresca')).toBeInTheDocument();
+    });
   });
 
   describe('RegisterForm', () => {

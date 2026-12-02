@@ -214,6 +214,32 @@ describe('Postulación: datos de vivienda declarados, nunca asumidos', () => {
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('limpia isSuccess al cerrar desde Ver Mis Solicitudes (handleClose uniforme)', async () => {
+    vi.doMock('@/hooks/useAuth', () => ({ useAuth: () => mockUseAuth() }));
+    const { AdoptionModal } = await import('@/features/adoptions/components/AdoptionModal');
+    const { adoptionService } = await import('@/features/adoptions/services/adoptionService');
+    vi.mocked(adoptionService.apply).mockResolvedValueOnce({ message: 'ok', requestId: 'r1', status: 'PENDIENTE' } as never);
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <MemoryRouter>
+        <AdoptionModal isOpen onClose={onClose} animalId="a1" animalName="Luna" defaultModality="ADOPCION_DEFINITIVA" publisherId="p1" />
+      </MemoryRouter>
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Mensaje y Motivación/i), 'Tengo mucho tiempo y amor para darle a Luna.');
+    await user.click(screen.getByRole('button', { name: /Enviar Postulación/i }));
+    await waitFor(() => expect(screen.getByText(/¡Postulación enviada!/i)).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: /Ver Mis Solicitudes/i }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <MemoryRouter>
+        <AdoptionModal isOpen onClose={onClose} animalId="a1" animalName="Luna" defaultModality="ADOPCION_DEFINITIVA" publisherId="p1" />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('button', { name: /Enviar Postulación/i })).toBeInTheDocument();
+  });
 });
 
 describe('Panel de administración: los errores se muestran', () => {

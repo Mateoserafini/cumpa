@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/feedback/Alert';
 import { InstitutionalVerificationModal } from '@/features/auth/components/InstitutionalVerificationModal';
 import { EditProfileModal } from '@/features/auth/components/EditProfileModal';
-import { toSafeExternalUrl } from '@/utils/url';
+import { toSafeImageUrl } from '@/utils/url';
 import {
   User as UserIcon,
   Mail,
@@ -37,7 +37,7 @@ export const ProfilePage: React.FC = () => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [avatarLoadError, setAvatarLoadError] = useState(false);
 
-  const safeAvatarUrl = toSafeExternalUrl(user?.avatarUrl);
+  const safeAvatarUrl = toSafeImageUrl(user?.avatarUrl);
 
   useEffect(() => {
     setAvatarLoadError(false);

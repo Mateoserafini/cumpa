@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, renderHook, waitFor, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { apiClient } from '@/services/apiClient';
 import {
@@ -10,6 +11,8 @@ import {
 import { prefetchCatalog, __resetPrefetchState, PREFETCH_IMAGE_COUNT } from '@/features/exploration/hooks/usePrefetchCatalog';
 import { usePetSearch } from '@/features/exploration/hooks/usePetSearch';
 import { PetCard } from '@/features/exploration/components/PetCard';
+import { PetCatalog } from '@/features/exploration/components/PetCatalog';
+import { CatalogPage } from '@/pages/exploration/CatalogPage';
 import {
   optimizeImageUrl,
   buildSrcSet,
@@ -227,5 +230,77 @@ describe('usePetSearch — condiciones de carrera', () => {
 
     expect(result.current.animals.map((a) => a.id)).toEqual(['gato']);
     expect(result.current.filters.species).toBe('GATO');
+  });
+});
+
+describe('PetCatalog & CatalogPage — paginación, filtros sanitarios y onBlur', () => {
+  it('PetCatalog muestra paginación con ventana y flex-wrap cuando hay muchas páginas', () => {
+    render(
+      <MemoryRouter>
+        <PetCatalog
+          animals={[animal('a1', null)]}
+          isLoading={false}
+          pagination={{ total: 120, totalPages: 12, page: 6, limit: 12 }}
+          onPageChange={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('button', { name: '1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '4' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '6' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: '8' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '12' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '2' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '10' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('...')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: '1' }).closest('div')).toHaveClass('flex-wrap', 'justify-center');
+  });
+
+  it('CatalogPage aplica filtros sanitarios ("true") y evita reiniciar página en onBlur si provincia no cambió', async () => {
+    const user = userEvent.setup();
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { total: 24, totalPages: 2, page: 1, limit: 12, data: [animal('a1', null)] },
+    });
+
+    render(
+      <MemoryRouter>
+        <CatalogPage />
+      </MemoryRouter>
+    );
+
+    await user.click(await screen.findByRole('button', { name: '2' }));
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenLastCalledWith('/animals', {
+        params: { page: 2, limit: 12 },
+      })
+    );
+
+    const callsBeforeBlur = vi.mocked(apiClient.get).mock.calls.length;
+    const provinceInput = screen.getByLabelText(/Filtrar por provincia/i);
+    await user.click(provinceInput);
+    await user.tab();
+    expect(vi.mocked(apiClient.get).mock.calls.length).toBe(callsBeforeBlur);
+
+    await user.click(screen.getByLabelText(/Vacunado/i));
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenLastCalledWith('/animals', {
+        params: { page: 1, limit: 12, vaccinated: 'true' },
+      })
+    );
+
+    await user.click(screen.getByLabelText(/Desparasitado/i));
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenLastCalledWith('/animals', {
+        params: { page: 1, limit: 12, vaccinated: 'true', dewormed: 'true' },
+      })
+    );
+
+    await user.click(screen.getByLabelText(/Castrado/i));
+    await waitFor(() =>
+      expect(apiClient.get).toHaveBeenLastCalledWith('/animals', {
+        params: { page: 1, limit: 12, vaccinated: 'true', dewormed: 'true', castrated: 'true' },
+      })
+    );
   });
 });

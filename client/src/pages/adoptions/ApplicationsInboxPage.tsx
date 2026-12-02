@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adoptionService } from '@/features/adoptions/services/adoptionService';
 import { Spinner } from '@/components/ui/Spinner';
@@ -8,6 +8,7 @@ import {
   Inbox,
   Phone,
   Home,
+  MapPin,
   CheckCircle,
   XCircle,
   MessageSquare,
@@ -24,8 +25,14 @@ export const ApplicationsInboxPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const fetchApplications = useCallback(async () => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setIsLoading(true);
     setError(null);
     try {
@@ -33,6 +40,7 @@ export const ApplicationsInboxPage: React.FC = () => {
         adoptionService.getMyApplications(),
         adoptionService.getReceived(),
       ]);
+      if (controller.signal.aborted || !isMountedRef.current) return;
 
       if (sentResult.status === 'fulfilled') {
         setSentApplications(sentResult.value);
@@ -47,17 +55,25 @@ export const ApplicationsInboxPage: React.FC = () => {
         setError('Algunas postulaciones no se pudieron cargar. Actualice la página para reintentar.');
       }
     } catch (err: unknown) {
+      if (controller.signal.aborted || !isMountedRef.current) return;
       const apiError = err as Error;
       setError(
         apiError.message || 'No fue posible cargar la bandeja de postulaciones.'
       );
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted && isMountedRef.current) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     void fetchApplications();
+    return () => {
+      isMountedRef.current = false;
+      abortControllerRef.current?.abort();
+    };
   }, [fetchApplications]);
 
   const handleUpdateStatus = async (
@@ -276,12 +292,23 @@ export const ApplicationsInboxPage: React.FC = () => {
                       <Home className="w-3.5 h-3.5 text-slate-400" />
                       Vivienda: {app.housingType || 'Casa'}
                     </span>
+                    {app.address && (
+                      <span className="text-slate-700 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>Dirección: {app.address}</span>
+                      </span>
+                    )}
                     <span className="text-slate-700 block">
                       {app.hasYard ? 'Cuenta con patio cerrado ✔' : 'Sin patio / balcón'}
                     </span>
                     <span className="text-slate-700 block">
                       {app.hasOtherPets ? 'Convive con otras mascotas ✔' : 'Único animal en el hogar'}
                     </span>
+                    {typeof app.landlordAllowsPets === 'boolean' && (
+                      <span className="text-slate-700 block">
+                        Propietario permite mascotas: {app.landlordAllowsPets ? 'Sí ✔' : 'No'}
+                      </span>
+                    )}
                   </div>
 
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1 md:col-span-1">

@@ -139,6 +139,7 @@ export const PetDetailPage: React.FC = () => {
       </div>
 
       <PetDetailHero
+        key={`hero-${animal.id}`}
         animal={animal}
         canApply={user?.id !== animal.publisher.id}
         onApplyClick={() => setIsModalOpen(true)}
@@ -253,6 +254,7 @@ export const PetDetailPage: React.FC = () => {
       </div>
 
       <AdoptionModal
+        key={`adoption-${animal.id}`}
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         animalId={animal.id}
@@ -262,6 +264,7 @@ export const PetDetailPage: React.FC = () => {
       />
 
       <ReportModal
+        key={`report-${animal.id}`}
         isOpen={isReportModalOpen}
         onClose={() => setIsReportModalOpen(false)}
         targetType="ANIMAL"

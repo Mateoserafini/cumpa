@@ -7,6 +7,22 @@ import { storage } from '@/utils/storage';
 import { ENV } from '@/config/env.config';
 import type { ApiErrorResponse } from '@/types/api.types';
 
+const getRequestBearerToken = (error: AxiosError): string | null => {
+  const headers = error.config?.headers as
+    | {
+        get?: (name: string) => unknown;
+        Authorization?: unknown;
+        authorization?: unknown;
+      }
+    | undefined;
+  const raw =
+    typeof headers?.get === 'function'
+      ? headers.get('Authorization') ?? headers.get('authorization')
+      : headers?.Authorization ?? headers?.authorization;
+  const match = typeof raw === 'string' ? raw.match(/^Bearer\s+(.+)$/i) : null;
+  return match ? match[1].trim() : null;
+};
+
 const baseURL = ENV.API_URL;
 
 export const apiClient: AxiosInstance = axios.create({
@@ -57,9 +73,13 @@ apiClient.interceptors.response.use(
 
     switch (status) {
       case 401: {
-        storage.removeToken();
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('cumpa:unauthorized'));
+        const sentToken = getRequestBearerToken(error);
+        const currentToken = storage.getToken();
+        if (!sentToken || sentToken === currentToken) {
+          storage.removeToken();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('cumpa:unauthorized'));
+          }
         }
         break;
       }

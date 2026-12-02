@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { UploadCloud, X, Star, AlertCircle, Image as ImageIcon } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
+const MAX_RAW_IMAGE_BYTES = 15 * 1024 * 1024;
+
 interface CloudinaryUploaderProps {
   images: File[];
   onChange: (images: File[]) => void;
@@ -52,8 +54,8 @@ export const CloudinaryUploader: React.FC<CloudinaryUploaderProps> = ({
         setLocalError('Solo se permiten imágenes en formato JPG, PNG o WebP.');
         continue;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        setLocalError('Cada imagen debe pesar un máximo de 5MB.');
+      if (file.size > MAX_RAW_IMAGE_BYTES) {
+        setLocalError('Cada imagen debe pesar un máximo de 15MB.');
         continue;
       }
       validFiles.push(file);
@@ -120,7 +122,10 @@ export const CloudinaryUploader: React.FC<CloudinaryUploaderProps> = ({
           accept="image/jpeg,image/png,image/webp"
           multiple
           disabled={disabled}
-          onChange={(e) => handleFiles(e.target.files)}
+          onChange={(e) => {
+            handleFiles(e.target.files);
+            e.target.value = '';
+          }}
           className="hidden"
         />
 
@@ -134,7 +139,7 @@ export const CloudinaryUploader: React.FC<CloudinaryUploaderProps> = ({
               <span className="text-brand-700 hover:underline">explora tus archivos</span>
             </p>
             <p className="text-xs text-slate-500 mt-1">
-              JPG, PNG o WebP de hasta 5MB. Mínimo 1, máximo {maxFiles} fotos.
+              JPG, PNG o WebP de hasta 15MB. Mínimo 1, máximo {maxFiles} fotos.
             </p>
           </div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-medium text-slate-600">

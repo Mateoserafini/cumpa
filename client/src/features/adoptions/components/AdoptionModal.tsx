@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { adoptionService } from '../services/adoptionService';
@@ -71,12 +71,12 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
     }
   }, [isOpen, defaultModality, user?.phone, user?.address]);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setIsSuccess(false);
     setErrorMessage(null);
     setFieldErrors({});
     onClose();
-  };
+  }, [onClose]);
 
   useModalBehavior(isOpen, handleClose, !isSubmitting);
 
@@ -196,7 +196,7 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
                 Para garantizar un proceso de adopción seguro y formal, debes acceder con tu cuenta de Cumpa.
               </p>
               <div className="flex items-center justify-center gap-3 pt-2">
-                <Button variant="outline" size="md" onClick={onClose}>
+                <Button variant="outline" size="md" onClick={handleClose}>
                   Cancelar
                 </Button>
                 <Link to="/login" state={{ from: location }}>
@@ -217,7 +217,7 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
                 No puedes enviar una postulación de adopción para un animal publicado por ti mismo.
               </p>
-              <Button variant="primary" size="md" onClick={onClose} className="mt-2">
+              <Button variant="primary" size="md" onClick={handleClose} className="mt-2">
                 Entendido
               </Button>
             </div>
@@ -239,7 +239,7 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
                 size="md"
                 className="w-full"
                 onClick={() => {
-                  onClose();
+                  handleClose();
                   navigate('/solicitudes');
                 }}
               >

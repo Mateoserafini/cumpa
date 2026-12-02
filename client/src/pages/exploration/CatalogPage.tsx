@@ -36,8 +36,18 @@ export const CatalogPage: React.FC = () => {
       filters.size ||
       filters.sex ||
       filters.ageCategory ||
+      filters.vaccinated ||
+      filters.dewormed ||
+      filters.castrated ||
       filters.province
   );
+
+  const applyProvinceFilter = () => {
+    const nextProvince = provinceTerm.trim() || undefined;
+    if (nextProvince !== filters.province) {
+      updateFilters({ province: nextProvince });
+    }
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -265,16 +275,51 @@ export const CatalogPage: React.FC = () => {
               placeholder="Ej: Buenos Aires, Córdoba..."
               value={provinceTerm}
               onChange={(e) => setProvinceTerm(e.target.value)}
-              onBlur={() => updateFilters({ province: provinceTerm.trim() || undefined })}
+              onBlur={applyProvinceFilter}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  updateFilters({ province: provinceTerm.trim() || undefined });
+                  applyProvinceFilter();
                 }
               }}
               className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
             />
           </label>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 text-xs">
+          <span className="font-semibold text-slate-400 uppercase tracking-wider mr-1">
+            Estado sanitario:
+          </span>
+          {(
+            [
+              { key: 'vaccinated', label: 'Vacunado' },
+              { key: 'dewormed', label: 'Desparasitado' },
+              { key: 'castrated', label: 'Castrado' },
+            ] as const
+          ).map(({ key, label }) => {
+            const isChecked = filters[key] === 'true';
+            return (
+              <label
+                key={key}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium border cursor-pointer transition ${
+                  isChecked
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={(e) =>
+                    updateFilters({ [key]: e.target.checked ? 'true' : undefined })
+                  }
+                  className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                />
+                <span>{label}</span>
+              </label>
+            );
+          })}
         </div>
       </div>
 

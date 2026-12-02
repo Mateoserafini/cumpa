@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
-import { toSafeExternalUrl } from '@/utils/url';
+import { toSafeImageUrl } from '@/utils/url';
 import type { User } from '@/features/auth/types/auth.types';
 
 export const MOBILE_MENU_ID = 'cumpa-mobile-menu';
@@ -136,7 +136,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   if (!isOpen) return null;
 
   const roleLabel = user?.role === 'PARTICULAR' ? 'Adoptante' : user?.role;
-  const safeAvatarUrl = toSafeExternalUrl(user?.avatarUrl);
+  const safeAvatarUrl = toSafeImageUrl(user?.avatarUrl);
 
   return createPortal(
     <div className="md:hidden">

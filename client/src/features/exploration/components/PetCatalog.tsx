@@ -19,6 +19,19 @@ interface PetCatalogProps {
   onResetFilters?: () => void;
 }
 
+function buildPaginationItems(page: number, totalPages: number): Array<number | 'ellipsis'> {
+  const start = Math.max(2, page - 2);
+  const end = Math.min(totalPages - 1, page + 2);
+  const items: Array<number | 'ellipsis'> = [1];
+
+  if (start > 2) items.push('ellipsis');
+  for (let p = start; p <= end; p++) items.push(p);
+  if (end < totalPages - 1) items.push('ellipsis');
+  if (totalPages > 1) items.push(totalPages);
+
+  return items;
+}
+
 export const PetCatalog: React.FC<PetCatalogProps> = ({
   animals,
   isLoading,
@@ -102,7 +115,7 @@ export const PetCatalog: React.FC<PetCatalogProps> = ({
       </div>
 
       {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 pt-6 border-t border-slate-200">
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-6 border-t border-slate-200">
           <Button
             variant="outline"
             size="sm"
@@ -113,23 +126,34 @@ export const PetCatalog: React.FC<PetCatalogProps> = ({
             Anterior
           </Button>
 
-          <div className="flex items-center gap-1 mx-2">
-            {Array.from({ length: pagination.totalPages }).map((_, index) => {
-              const pageNumber = index + 1;
-              const isCurrent = pageNumber === pagination.page;
+          <div className="flex flex-wrap items-center justify-center gap-1 mx-2">
+            {buildPaginationItems(pagination.page, pagination.totalPages).map((item, index) => {
+              if (item === 'ellipsis') {
+                return (
+                  <span
+                    key={`ellipsis-${index}`}
+                    aria-hidden="true"
+                    className="px-1.5 text-xs font-semibold text-slate-400 select-none"
+                  >
+                    ...
+                  </span>
+                );
+              }
 
+              const isCurrent = item === pagination.page;
               return (
                 <button
-                  key={pageNumber}
+                  key={item}
                   type="button"
-                  onClick={() => onPageChange(pageNumber)}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  onClick={() => onPageChange(item)}
                   className={`w-8 h-8 rounded-lg text-xs font-semibold transition ${
                     isCurrent
                       ? 'bg-brand-600 text-white shadow-xs'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  {pageNumber}
+                  {item}
                 </button>
               );
             })}
