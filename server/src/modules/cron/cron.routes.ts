@@ -9,11 +9,6 @@ const router = Router();
 
 const PLACEHOLDER_CRON_SECRET = "genera_una_clave_secreta_aleatoria_segura";
 
-/**
- * Middleware de autenticación para endpoints invocados por Vercel Cron Jobs.
- * Vercel envía automáticamente `Authorization: Bearer <CRON_SECRET>` cuando la variable
- * CRON_SECRET está configurada en el proyecto.
- */
 export function verifyCronSecret(req: Request, _res: Response, next: NextFunction): void {
   const configuredSecret = process.env.CRON_SECRET?.trim();
 
@@ -44,10 +39,6 @@ export function verifyCronSecret(req: Request, _res: Response, next: NextFunctio
 
 router.use(verifyCronSecret);
 
-/**
- * Cron 1 (Diario 09:00 hs AR / 12:00 UTC):
- * Recordatorios preventivos 3 días antes del vencimiento del reporte mensual.
- */
 router.get("/followup-reminders", async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const result = await runFollowUpReminderJob();
@@ -62,12 +53,6 @@ router.get("/followup-reminders", async (_req: Request, res: Response, next: Nex
   }
 });
 
-/**
- * Cron 2 (Diario 00:05 hs AR / 03:05 UTC):
- * Mantenimiento nocturno unificado (cumple límite de 2 crons diarios en Vercel Hobby):
- * - Detección de mora (ATRASADO / EN_MORA) y escalamiento crítico >14 días (INCUMPLIDO / ALERTA_DISPARADA)
- * - Limpieza de tokens de restablecimiento de contraseña expirados
- */
 router.get("/nightly-maintenance", async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const breachResult = await runFollowUpBreachAlertJob();

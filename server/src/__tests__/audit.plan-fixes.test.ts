@@ -23,18 +23,17 @@ import {
   seedUser,
 } from "./helpers";
 
-// PNG mínimo válido (magic bytes) para tests de subida de reportes
 const VALID_PNG = Buffer.from(
   "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de",
   "hex"
 );
 
-describe("[Plan Auditoría] Correcciones de Backend (Fase 1 & Fase 2)", () => {
+describe("Correcciones de Backend (Fase 1 & Fase 2)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("[A-01] Google OAuth guarda email Gmail normalizado: forgot-password lo encuentra y register rechaza duplicado con 409", async () => {
+  it("Google OAuth guarda email Gmail normalizado: forgot-password lo encuentra y register rechaza duplicado con 409", async () => {
     const created = await resolveGoogleOAuthUser(
       {
         id: "google-dot-test-1",
@@ -71,7 +70,7 @@ describe("[Plan Auditoría] Correcciones de Backend (Fase 1 & Fase 2)", () => {
     expect(dupRegister.status).toBe(409);
   });
 
-  it("[A-07] GET /api/animals?modality incluye animales publicados con modality=AMBAS", async () => {
+  it("GET /api/animals?modality incluye animales publicados con modality=AMBAS", async () => {
     const publisher = await seedUser({ role: Role.PARTICULAR });
     const adopcion = seedAnimal(publisher.id, {
       name: "Solo Adopcion",
@@ -101,7 +100,7 @@ describe("[Plan Auditoría] Correcciones de Backend (Fase 1 & Fase 2)", () => {
     expect(idsTrans).not.toContain(adopcion.id);
   });
 
-  it("[A-09] POST /api/users/institutional-verification exige constancia documental (400 sin archivo)", async () => {
+  it("POST /api/users/institutional-verification exige constancia documental (400 sin archivo)", async () => {
     const inst = await seedUser({ role: Role.INSTITUCION });
     const token = generateTestToken(inst);
 
@@ -115,7 +114,7 @@ describe("[Plan Auditoría] Correcciones de Backend (Fase 1 & Fase 2)", () => {
     expect(res.body.message).toMatch(/constancia documental/i);
   });
 
-  it("[A-10 / B-04] GET /api/contacts/received y /my-applications consolidan postulaciones sin N+1", async () => {
+  it("GET /api/contacts/received y /my-applications consolidan postulaciones sin N+1", async () => {
     const publisher = await seedUser({ role: Role.PARTICULAR, name: "Rescatista Uno" });
     const otherPublisher = await seedUser({ role: Role.PARTICULAR, name: "Otro Rescatista" });
     const applicant = await seedUser({ role: Role.PARTICULAR, name: "Adoptante Uno" });
@@ -171,7 +170,7 @@ describe("[Plan Auditoría] Correcciones de Backend (Fase 1 & Fase 2)", () => {
     expect(myAppsRes.body[0].animal.publisher).toBeDefined();
   });
 
-  it("[M-03] Regularizar un reporte INCUMPLIDO cuando queda otro ATRASADO baja el FollowUp de ALERTA_DISPARADA a EN_MORA", async () => {
+  it("Regularizar un reporte INCUMPLIDO cuando queda otro ATRASADO baja el FollowUp de ALERTA_DISPARADA a EN_MORA", async () => {
     const guardian = await seedUser({ role: Role.PARTICULAR });
     const adopter = await seedUser({ role: Role.PARTICULAR });
     const animal = seedAnimal(guardian.id, { status: AnimalStatus.ADOPTADO });
@@ -245,7 +244,7 @@ describe("[Plan Auditoría] Correcciones de Backend (Fase 1 & Fase 2)", () => {
     expect(updatedFu?.status).toBe(FollowUpStatus.EN_MORA);
   });
 
-  it("[M-09] Impide auto-denunciar publicación propia (400) y oculta el CUIT en GET /api/animals/:id", async () => {
+  it("Impide auto-denunciar publicación propia (400) y oculta el CUIT en GET /api/animals/:id", async () => {
     const inst = await seedUser({ role: Role.INSTITUCION });
     seedInstitutionalProfile(inst.id, {
       cuit: "30712345671",
@@ -270,7 +269,7 @@ describe("[Plan Auditoría] Correcciones de Backend (Fase 1 & Fase 2)", () => {
     expect(detailRes.body.publisher.institutionalProfile).not.toHaveProperty("cuit");
   });
 
-  it("[B-10] Email de cambio de estado a EN_REVISION usa color ámbar en vez de rojo", async () => {
+  it("Email de cambio de estado a EN_REVISION usa color ámbar en vez de rojo", async () => {
     const sendSpy = vi.spyOn(emailService as any, "sendEmail").mockResolvedValue({
       id: "mock-en-rev",
       success: true,

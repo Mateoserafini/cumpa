@@ -1,12 +1,6 @@
 import { body, param } from "express-validator";
 import { Role } from "@prisma/client";
 
-/**
- * IMPORTANTE (seguridad): todos los campos que terminan en un `where` de Prisma se validan
- * con `isString()`. Sin esto, un body como {"token": {"not": ""}} pasa `notEmpty()` y Prisma
- * lo interpreta como operador de filtro (inyección de operadores).
- */
-
 const oneTimeToken = (field: ReturnType<typeof body> | ReturnType<typeof param>, label: string) =>
   field
     .isString()

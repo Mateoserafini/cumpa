@@ -90,7 +90,7 @@ describe("Google OAuth — Unit & Integration Tests (state/roles & security)", (
 
       expect(resolved?.id).toBe(existing.id);
       expect(resolved?.googleId).toBe("google-link-99");
-      expect(resolved?.role).toBe(Role.PARTICULAR); // Nunca altera el rol actual
+      expect(resolved?.role).toBe(Role.PARTICULAR);
       expect(resolved?.isEmailVerified).toBe(true);
     });
 
@@ -156,7 +156,6 @@ describe("Google OAuth — Unit & Integration Tests (state/roles & security)", (
       );
 
       expect(resolved).toBeNull();
-      // No debe crear un duplicado
       expect(db.users.filter((u) => u.email === "baneado@cumpa.org")).toHaveLength(1);
     });
 

@@ -11,10 +11,6 @@ const ALLOWED_OAUTH_ROLES: ReadonlySet<Role> = new Set<Role>([
   Role.VETERINARIA,
 ]);
 
-/**
- * Valida y normaliza el rol recibido por query/state en el flujo de Google OAuth.
- * Nunca permite escalar a ADMIN; ante cualquier valor inválido retorna PARTICULAR.
- */
 export function parseOAuthRole(rawRole: unknown): Role {
   if (typeof rawRole !== "string") return Role.PARTICULAR;
   const normalized = rawRole.trim().toUpperCase() as Role;
@@ -25,7 +21,6 @@ type GoogleProfileInput = Pick<Profile, "id" | "displayName" | "emails" | "photo
   _json?: { email_verified?: boolean | string };
 };
 
-/** Google debe confirmar que el email está verificado; si no, no se puede confiar en él. */
 export function isGoogleEmailVerified(profile: GoogleProfileInput): boolean {
   const fromJson = profile._json?.email_verified;
   if (fromJson !== undefined) return fromJson === true || fromJson === "true";
@@ -33,15 +28,6 @@ export function isGoogleEmailVerified(profile: GoogleProfileInput): boolean {
   return fromEmails === true || fromEmails === "true";
 }
 
-/**
- * Resuelve o crea el usuario a partir de un perfil de Google OAuth y el rol solicitado.
- * - Exige que Google haya verificado el email (si no, devuelve `null`).
- * - Normaliza el correo electrónico.
- * - Rechaza cuentas dadas de baja lógicamente (`deletedAt !== null`) devolviendo `null`.
- * - Nunca sobrescribe el rol de una cuenta existente ni permite escalar a ADMIN.
- * - Al vincular una cuenta local NO verificada, descarta su contraseña: quien la creó pudo
- *   no ser el dueño real del email (previene el secuestro anticipado de cuentas).
- */
 export async function resolveGoogleOAuthUser(
   profile: GoogleProfileInput,
   rawState: unknown
@@ -63,7 +49,6 @@ export async function resolveGoogleOAuthUser(
       : null;
   const normalizedStorageEmail = gmailCanonicalEmail ?? email;
 
-  // Priorizar búsqueda por googleId para evitar que un alias borrado bloquee la cuenta activa
   let user = await prisma.user.findFirst({
     where: { googleId: profile.id },
   });
@@ -79,12 +64,10 @@ export async function resolveGoogleOAuthUser(
   }
 
   if (user && user.deletedAt !== null) {
-    // Cuenta dada de baja / suspendida: denegar acceso OAuth limpiamente
     return null;
   }
 
   if (!user) {
-    // Crear usuario con el rol validado proveniente del parámetro state (o PARTICULAR por defecto)
     const assignedRole = parseOAuthRole(rawState);
 
     user = await prisma.user.create({
@@ -100,7 +83,6 @@ export async function resolveGoogleOAuthUser(
       },
     });
   } else if (!user.googleId) {
-    // Si existía por email sin googleId, asociar googleId sin alterar su rol actual.
     const wasUnverified = !user.isEmailVerified;
     user = await prisma.user.update({
       where: { id: user.id },
@@ -110,7 +92,6 @@ export async function resolveGoogleOAuthUser(
         avatarUrl: user.avatarUrl || profile.photos?.[0]?.value,
         ...(wasUnverified
           ? {
-              // La cuenta local nunca probó ser dueña del email: se invalidan sus credenciales
               passwordHash: null,
               verificationToken: null,
               verificationExpires: null,
@@ -151,7 +132,6 @@ export function configurePassport(): void {
         },
         async (req: Request, _accessToken, _refreshToken, profile, done) => {
           try {
-            // El state debe venir firmado por este servidor y sin vencer (anti CSRF / manipulación)
             const statePayload = verifyOAuthState(req.query?.state);
             if (!statePayload) {
               return done(null, false);

@@ -1,16 +1,3 @@
-/**
- * Emulador en memoria de Prisma Client para los tests (sin base de datos real).
- *
- * Implementa de forma genérica la semántica de Prisma que usa la aplicación:
- * - where con operadores (equals, in, notIn, not, gt/gte/lt/lte, contains/startsWith/endsWith,
- *   mode insensitive), AND/OR/NOT y filtros sobre relaciones (to-one y some/every/none).
- * - include / select anidados (con where, orderBy y take en relaciones) y _count.
- * - create/createMany/update/updateMany/upsert/delete/deleteMany con `increment`/`decrement`.
- * - Restricciones únicas (P2002), registro inexistente en update (P2025) y los índices únicos
- *   parciales de la migración (una postulación activa por postulante/animal y un seguimiento
- *   activo por animal).
- * - $transaction interactiva con ROLLBACK si el callback lanza un error.
- */
 import crypto from "crypto";
 import {
   Role,
@@ -181,7 +168,6 @@ export interface MockRateLimitHit {
   updatedAt: Date;
 }
 
-// In-memory collections
 export const db = {
   users: [] as MockUser[],
   institutionalProfiles: [] as MockInstitutionalProfile[],
@@ -202,16 +188,10 @@ export function resetMockDb() {
   }
 }
 
-// ====================================================================
-// Esquema: colecciones, relaciones, defaults y restricciones únicas
-// ====================================================================
-
 interface RelationSpec {
   target: CollectionName;
   kind: "one" | "many";
-  /** Campo del registro actual. */
   localKey: string;
-  /** Campo del registro relacionado. */
   foreignKey: string;
 }
 
@@ -363,7 +343,6 @@ function defaultsFor(collection: CollectionName): Record<string, any> {
 
 interface UniqueConstraint {
   fields: string[];
-  /** Índice parcial: solo aplica a filas que cumplen la condición. */
   when?: (row: any) => boolean;
 }
 
@@ -418,10 +397,6 @@ function assertUnique(collection: CollectionName, candidate: any, ignore?: any) 
   }
 }
 
-// ====================================================================
-// Motor de filtros
-// ====================================================================
-
 function valuesEqual(a: any, b: any): boolean {
   if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
   return a === b;
@@ -462,13 +437,11 @@ function isOperatorObject(filter: any): boolean {
   );
 }
 
-/** Evalúa un filtro de campo escalar de Prisma. */
 export function matchesFilter(val: any, filter: any): boolean {
   if (filter === undefined) return true;
   if (filter === null) return val === null || val === undefined;
   if (!isOperatorObject(filter)) {
     if (typeof filter === "object" && !(filter instanceof Date)) {
-      // Prisma rechazaría un objeto que no es un filtro válido
       throw prismaError("P2009", "Invalid filter object");
     }
     return valuesEqual(val, filter);
@@ -550,7 +523,6 @@ export function matchWhere(collection: CollectionName, row: any, where: any): bo
       continue;
     }
 
-    // Clave compuesta de unique (ej. followUpId_monthNumber)
     if (key.includes("_") && cond && typeof cond === "object" && !isOperatorObject(cond) && !(cond instanceof Date)) {
       if (!Object.entries(cond as any).every(([k, v]) => valuesEqual(row[k], v))) return false;
       continue;
@@ -560,10 +532,6 @@ export function matchWhere(collection: CollectionName, row: any, where: any): bo
   }
   return true;
 }
-
-// ====================================================================
-// Proyección (include / select / _count / orderBy / take)
-// ====================================================================
 
 function sortRows(rows: any[], orderBy: any): any[] {
   if (!orderBy) return rows;
@@ -631,10 +599,6 @@ function project(collection: CollectionName, row: any, args?: { select?: any; in
   return out;
 }
 
-// ====================================================================
-// Escritura
-// ====================================================================
-
 function applyData(current: any, data: any): any {
   const next = { ...current };
   for (const [key, val] of Object.entries(data || {})) {
@@ -656,7 +620,7 @@ function applyData(current: any, data: any): any {
 function buildRecord(collection: CollectionName, data: any): any {
   const scalarData: any = {};
   for (const [k, v] of Object.entries(data || {})) {
-    if (RELATIONS[collection][k]) continue; // escrituras anidadas no soportadas
+    if (RELATIONS[collection][k]) continue;
     if (v !== undefined) scalarData[k] = v;
   }
   return { ...defaultsFor(collection), ...scalarData };
@@ -798,7 +762,7 @@ export const mockPrisma: any = {
       try {
         return await arg(mockPrisma);
       } catch (err) {
-        restore(backup); // ROLLBACK
+        restore(backup);
         throw err;
       }
     }
@@ -808,5 +772,4 @@ export const mockPrisma: any = {
   async $disconnect() {},
 };
 
-// Set globally so prisma.ts automatically uses this mock
 (globalThis as any).prismaGlobal = mockPrisma;

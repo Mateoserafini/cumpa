@@ -26,16 +26,11 @@ if (isConfigured) {
   console.warn("⚠️ [Cloudinary] Credenciales no configuradas. Se operará en Modo Fallback (URLs simuladas).");
 }
 
-export const MAX_UPLOAD_FILE_SIZE = 5 * 1024 * 1024; // 5 MB por archivo
+export const MAX_UPLOAD_FILE_SIZE = 5 * 1024 * 1024;
 export const MAX_ANIMAL_IMAGES = 5;
 
 const IMAGE_MIME_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 const DOCUMENT_MIME_TYPES = [...IMAGE_MIME_TYPES, "application/pdf"];
-
-// ====================================================================
-// Detección del tipo real del archivo (magic bytes): el mimetype lo declara el cliente
-// y no es confiable.
-// ====================================================================
 
 export type DetectedFileType = "jpeg" | "png" | "webp" | "pdf";
 
@@ -72,27 +67,20 @@ function mimeFilter(allowed: string[], message: string): multer.Options["fileFil
   };
 }
 
-/** Multer para fotos (animales y reportes de seguimiento): solo JPG, PNG o WEBP. */
 export const uploadImages = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_UPLOAD_FILE_SIZE, files: MAX_ANIMAL_IMAGES },
   fileFilter: mimeFilter(IMAGE_MIME_TYPES, "Formato de imagen no soportado. Se permiten JPG, PNG y WEBP."),
 });
 
-/** Multer para documentación legal (constancia de CUIT): imagen o PDF. */
 export const uploadDocument = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_UPLOAD_FILE_SIZE, files: 1 },
   fileFilter: mimeFilter(DOCUMENT_MIME_TYPES, "Formato de archivo no soportado. Se permiten JPG, PNG, WEBP y PDF."),
 });
 
-/** @deprecated Usar uploadImages o uploadDocument según el caso. */
 export const upload = uploadDocument;
 
-/**
- * Middleware que verifica, por su contenido real, que los archivos recibidos sean del tipo esperado.
- * Debe ir después de multer.
- */
 export function verifyFileSignatures(kind: "image" | "document") {
   const allowed = kind === "image" ? IMAGE_TYPES : DOCUMENT_TYPES;
   return (req: Request, _res: Response, next: NextFunction): void => {
@@ -120,30 +108,17 @@ export function verifyFileSignatures(kind: "image" | "document") {
   };
 }
 
-// ====================================================================
-// Subida a Cloudinary
-// ====================================================================
-
 export interface UploadResult {
   url: string;
   publicId: string;
 }
 
 export interface UploadOptions {
-  /**
-   * Sube el archivo como recurso "authenticated": no es accesible por URL pública y
-   * solo se puede ver con una URL firmada temporal (documentación legal).
-   */
   private?: boolean;
 }
 
-/** Prefijo con el que se guardan en la base las referencias a documentos privados. */
 const PRIVATE_DOCUMENT_PREFIX = "cld-auth:";
 
-/**
- * Sube un buffer de archivo a Cloudinary o devuelve una URL simulada en desarrollo.
- * El public_id es siempre aleatorio (no se usa el nombre original: no debe ser adivinable).
- */
 export async function uploadToCloudinary(
   fileBuffer: Buffer,
   folder: string = "cumpa",
@@ -177,7 +152,6 @@ export async function uploadToCloudinary(
           return;
         }
         if (options.private) {
-          // Se guarda una referencia (no una URL pública): tipo, formato y public_id
           resolve({
             url: `${PRIVATE_DOCUMENT_PREFIX}${result.resource_type}:${result.format}:${result.public_id}`,
             publicId: result.public_id,
@@ -195,7 +169,6 @@ export async function uploadToCloudinary(
   });
 }
 
-/** Elimina un recurso de Cloudinary (best-effort: los errores se registran y no se propagan). */
 export async function deleteFromCloudinary(publicId: string, options: UploadOptions = {}): Promise<void> {
   if (!isConfigured || !publicId) return;
   try {
@@ -208,14 +181,8 @@ export async function deleteFromCloudinary(publicId: string, options: UploadOpti
   }
 }
 
-/** Vigencia de las URLs firmadas de documentos privados. */
 export const PRIVATE_DOCUMENT_URL_TTL_SECONDS = 10 * 60;
 
-/**
- * Convierte la referencia guardada de un documento en una URL accesible:
- * - Documentos privados ("cld-auth:...") → URL firmada que vence en 10 minutos.
- * - Valores antiguos (URL pública) → se devuelven sin cambios.
- */
 export function resolveDocumentUrl(stored: string | null | undefined): string | null {
   if (!stored) return null;
   if (!stored.startsWith(PRIVATE_DOCUMENT_PREFIX)) return stored;

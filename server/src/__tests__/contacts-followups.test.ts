@@ -63,7 +63,6 @@ describe("Contacts & Followups Integration Tests (/api/contacts & /api/followups
       expect(response.body.status).toBe(RequestStatus.PENDIENTE);
       expect(response.body.message).toMatch(/enviada exitosamente/i);
 
-      // Verificar persistencia en base de datos
       const reqInDb = db.adoptionRequests.find((r) => r.id === response.body.requestId);
       expect(reqInDb).toBeDefined();
       expect(reqInDb?.applicantId).toBe(adopter.id);
@@ -97,7 +96,6 @@ describe("Contacts & Followups Integration Tests (/api/contacts & /api/followups
       const animal = seedAnimal(publisher.id);
       const token = generateTestToken(adopter);
 
-      // Primera postulación
       await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${token}`)
@@ -110,7 +108,6 @@ describe("Contacts & Followups Integration Tests (/api/contacts & /api/followups
           hasYard: true,
         });
 
-      // Segunda postulación duplicada
       const duplicateResponse = await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${token}`)
@@ -135,7 +132,6 @@ describe("Contacts & Followups Integration Tests (/api/contacts & /api/followups
       const adopter = await seedUser();
       const animal = seedAnimal(publisher.id);
 
-      // Postulación creada
       const postulation = await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${generateTestToken(adopter)}`)
@@ -168,7 +164,6 @@ describe("Contacts & Followups Integration Tests (/api/contacts & /api/followups
         modality: Modality.ADOPCION_DEFINITIVA,
       });
 
-      // Postulación 1 (Ganadora)
       const resWinner = await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${generateTestToken(winnerAdopter)}`)
@@ -181,7 +176,6 @@ describe("Contacts & Followups Integration Tests (/api/contacts & /api/followups
           hasYard: true,
         });
 
-      // Postulación 2 (Será cancelada automáticamente)
       const resOther = await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${generateTestToken(otherAdopter)}`)
@@ -196,7 +190,6 @@ describe("Contacts & Followups Integration Tests (/api/contacts & /api/followups
 
       const publisherToken = generateTestToken(publisher);
 
-      // El publicador aprueba la postulación ganadora
       const approvalResponse = await request(app)
         .patch(`/api/contacts/${resWinner.body.requestId}/status`)
         .set("Authorization", `Bearer ${publisherToken}`)
@@ -206,19 +199,15 @@ describe("Contacts & Followups Integration Tests (/api/contacts & /api/followups
       expect(approvalResponse.body.message).toMatch(/actualizado a APROBADA/i);
       expect(approvalResponse.body.followUpCreated).toBe(true);
 
-      // Verificar estado de la postulación ganadora (pasa a APROBADA)
       const updatedWinnerReq = db.adoptionRequests.find((r) => r.id === resWinner.body.requestId);
       expect(updatedWinnerReq?.status).toBe(RequestStatus.APROBADA);
 
-      // 1. Verificar estado del animal (pasa a ADOPTADO)
       const updatedAnimal = db.animals.find((a) => a.id === animal.id);
       expect(updatedAnimal?.status).toBe(AnimalStatus.ADOPTADO);
 
-      // 2. Verificar que la otra postulación fue cancelada
       const updatedOtherReq = db.adoptionRequests.find((r) => r.id === resOther.body.requestId);
       expect(updatedOtherReq?.status).toBe(RequestStatus.CANCELADA);
 
-      // 3. Verificar expediente FollowUp de 6 meses
       const followUp = db.followUps.find((f) => f.animalId === animal.id);
       expect(followUp).toBeDefined();
       expect(followUp?.status).toBe(FollowUpStatus.ACTIVO);
@@ -226,7 +215,6 @@ describe("Contacts & Followups Integration Tests (/api/contacts & /api/followups
       expect(followUp?.adopterId).toBe(winnerAdopter.id);
       expect(followUp?.guardianId).toBe(publisher.id);
 
-      // 4. Verificar exactamente 6 FollowUpReport generados con estados PENDIENTE
       const reports = db.followUpReports.filter((r) => r.followUpId === followUp?.id);
       expect(reports).toHaveLength(6);
       expect(reports.map((r) => r.monthNumber).sort()).toEqual([1, 2, 3, 4, 5, 6]);
@@ -238,7 +226,6 @@ describe("Contacts & Followups Integration Tests (/api/contacts & /api/followups
       const adopter = await seedUser();
       const animal = seedAnimal(publisher.id);
 
-      // Crear postulación y aprobar
       const applyRes = await request(app)
         .post("/api/contacts/apply")
         .set("Authorization", `Bearer ${generateTestToken(adopter)}`)
@@ -256,7 +243,6 @@ describe("Contacts & Followups Integration Tests (/api/contacts & /api/followups
         .set("Authorization", `Bearer ${generateTestToken(publisher)}`)
         .send({ status: RequestStatus.APROBADA });
 
-      // Consultar como adoptante
       const followUpResponse = await request(app)
         .get("/api/followups/as-adopter")
         .set("Authorization", `Bearer ${generateTestToken(adopter)}`);

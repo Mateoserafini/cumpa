@@ -31,9 +31,6 @@ export interface InstitutionalVerificationInput {
 }
 
 export class UsersService {
-  /**
-   * Obtiene los datos del perfil del usuario autenticado
-   */
   async getProfile(userId: string) {
     const user = await prisma.user.findFirst({
       where: { id: userId, deletedAt: null },
@@ -80,9 +77,6 @@ export class UsersService {
     };
   }
 
-  /**
-   * Actualiza la información personal de contacto del perfil
-   */
   async updateProfile(userId: string, data: UpdateProfileInput) {
     const user = await prisma.user.findFirst({
       where: { id: userId, deletedAt: null },
@@ -122,9 +116,6 @@ export class UsersService {
     };
   }
 
-  /**
-   * Presentación de solicitud de verificación de personería institucional con CUIT
-   */
   async submitInstitutionalVerification(
     userId: string,
     userRole: Role,
@@ -145,7 +136,6 @@ export class UsersService {
 
     const cleanCuit = validation.cleanCuit;
 
-    // Verificar si el CUIT ya pertenece a otra cuenta institucional
     const existingCuit = await prisma.institutionalProfile.findFirst({
       where: {
         cuit: cleanCuit,
@@ -158,7 +148,6 @@ export class UsersService {
       throw new HttpError(409, "El CUIT ingresado ya se encuentra registrado por otra institución.");
     }
 
-    // Verificación de estado previo de habilitación (antes de subir nada, para no dejar archivos huérfanos)
     const existingProfile = await prisma.institutionalProfile.findUnique({
       where: { userId },
     });
@@ -186,7 +175,6 @@ export class UsersService {
       );
     }
 
-    // Subir comprobante como documento PRIVADO: solo se accede con URL firmada temporal
     let documentUrl: string | undefined;
     if (documentFile) {
       const uploadRes = await uploadToCloudinary(
@@ -233,9 +221,6 @@ export class UsersService {
     };
   }
 
-  /**
-   * Consulta del estado de verificación de personería legal
-   */
   async getInstitutionalStatus(userId: string) {
     const profile = await prisma.institutionalProfile.findUnique({
       where: { userId },

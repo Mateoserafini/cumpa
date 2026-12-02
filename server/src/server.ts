@@ -1,7 +1,6 @@
 import path from "path";
 import dotenv from "dotenv";
 
-// Debe ser el primer import: carga .env antes de que los demás módulos lean process.env
 dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
 

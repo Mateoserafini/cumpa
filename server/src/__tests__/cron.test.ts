@@ -130,7 +130,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
       const in2Days = new Date(now + 2 * 24 * 60 * 60 * 1000);
       const in10Days = new Date(now + 10 * 24 * 60 * 60 * 1000);
 
-      // Debe dispararse: vence en 2 días y sin reminderSentAt
       const target = seedFollowUpWithReport({
         animalId: animal1.id,
         adopterId: adopter.id,
@@ -138,7 +137,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
         dueDate: in2Days,
       });
 
-      // No debe dispararse: ya tiene reminderSentAt
       seedFollowUpWithReport({
         animalId: animal2.id,
         adopterId: adopter.id,
@@ -147,7 +145,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
         reminderSentAt: new Date(now - 3600_000),
       });
 
-      // No debe dispararse: vence en 10 días (fuera de ventana de 3 días)
       seedFollowUpWithReport({
         animalId: animal3.id,
         adopterId: adopter.id,
@@ -205,7 +202,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
         guardianId: guardian.id,
         dueDate: in1Day,
       });
-      // No debe dispararse: followUp dado de baja lógicamente
       seedFollowUpWithReport({
         animalId: animalDeleted.id,
         adopterId: adopter.id,
@@ -213,7 +209,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
         dueDate: in1Day,
         deletedAt: new Date(),
       });
-      // No debe dispararse: followUp ya COMPLETADO
       seedFollowUpWithReport({
         animalId: animalCompleted.id,
         adopterId: adopter.id,
@@ -252,7 +247,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
       const twoDaysAgo = new Date(now - 2 * 24 * 60 * 60 * 1000);
       const twentyDaysAgo = new Date(now - 20 * 24 * 60 * 60 * 1000);
 
-      // Caso 1: PENDIENTE vencido hace 2 días -> ATRASADO / EN_MORA
       const mora = seedFollowUpWithReport({
         animalId: animalMora.id,
         adopterId: adopter.id,
@@ -262,7 +256,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
         dueDate: twoDaysAgo,
       });
 
-      // Caso 2: ATRASADO vencido hace 20 días -> INCUMPLIDO / ALERTA_DISPARADA
       const critico = seedFollowUpWithReport({
         animalId: animalCritico.id,
         adopterId: adopter.id,
@@ -272,7 +265,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
         dueDate: twentyDaysAgo,
       });
 
-      // Caso 3: Tokens de reset (uno expirado, uno vigente)
       const userExpiredToken = await seedUser({
         resetPasswordToken: "expired-tok",
         resetPasswordExpires: new Date(now - 60_000),
@@ -320,7 +312,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
       );
 
       expect(db.users.find((u) => u.id === userExpiredToken.id)?.resetPasswordToken).toBeNull();
-      // El token vigente se conserva (guardado como hash SHA-256)
       expect(db.users.find((u) => u.id === userValidToken.id)?.resetPasswordToken).toBe(hashToken("valid-tok"));
     });
 
@@ -333,7 +324,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
 
       const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
 
-      // FollowUp ya en ALERTA_DISPARADA con un segundo reporte PENDIENTE recién vencido
       const existingAlert = seedFollowUpWithReport({
         animalId: animalAlert.id,
         adopterId: adopter.id,
@@ -343,7 +333,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
         dueDate: twoDaysAgo,
       });
 
-      // FollowUp dado de baja lógicamente -> debe ignorarse
       const deletedFu = seedFollowUpWithReport({
         animalId: animalDeleted.id,
         adopterId: adopter.id,
@@ -373,7 +362,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
         failed: 1,
       });
 
-      // El reporte pasó a ATRASADO pero el FollowUp mantuvo ALERTA_DISPARADA (sin downgrade!)
       expect(db.followUpReports.find((r) => r.id === existingAlert.reportId)?.status).toBe(
         ReportStatus.ATRASADO
       );
@@ -381,7 +369,6 @@ describe("Vercel Cron Jobs Integration Tests (/api/cron)", () => {
         FollowUpStatus.ALERTA_DISPARADA
       );
 
-      // El FollowUp eliminado no fue tocado
       expect(db.followUpReports.find((r) => r.id === deletedFu.reportId)?.status).toBe(
         ReportStatus.PENDIENTE
       );
