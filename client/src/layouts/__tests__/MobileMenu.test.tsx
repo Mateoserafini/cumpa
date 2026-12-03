@@ -90,7 +90,11 @@ describe('MobileMenu', () => {
     }
     expect(within(nav).queryByRole('link', { name: /Panel Administrador/ })).not.toBeInTheDocument();
     expect(within(nav).getByText('Ana Pérez')).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'Menú de navegación' })).toHaveAttribute('aria-modal', 'true');
+    const dialog = screen.getByRole('dialog', { name: 'Menú de navegación' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog.className).toContain('right-0');
+    expect(dialog.className).toContain('z-[60]');
+    expect(screen.getByTestId('mobile-menu-overlay').className).toContain('z-50');
 
     await userEvent.click(within(nav).getByRole('button', { name: /Cerrar Sesión/ }));
     expect(onClose).toHaveBeenCalled();
