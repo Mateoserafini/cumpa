@@ -142,7 +142,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
     <div className="md:hidden">
       <div
         data-testid="mobile-menu-overlay"
-        className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-[1px] transition-opacity animate-fadeIn motion-reduce:animate-none"
+        className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] transition-opacity animate-fadeIn motion-reduce:animate-none"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -152,7 +152,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Menú de navegación"
-        className="fixed inset-y-0 left-0 z-50 flex w-[85vw] max-w-xs flex-col bg-white shadow-2xl transition-transform duration-300 ease-out motion-reduce:transition-none"
+        className="fixed inset-y-0 right-0 z-[60] flex w-[85vw] max-w-xs flex-col bg-white shadow-2xl animate-slideInRight motion-reduce:animate-none"
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
           <Link to="/" onClick={onClose} className="flex items-center gap-2.5">
