@@ -11,8 +11,8 @@
 | :--- | :--- |
 | **Aplicación Web (Frontend en Vercel)** | [https://cumpa.vercel.app/](https://cumpa.vercel.app/) |
 | **API REST (Backend en Vercel)** | [https://cumpa-2dp6.vercel.app/](https://cumpa-2dp6.vercel.app/) · [Health check (`/health`)](https://cumpa-2dp6.vercel.app/health) |
-| **Informe Final del TFI** | [Informe_Final_TFI_Cumpa_Grupo_195.docx](./Documentacion/Entregables/Informe_Final_TFI_Cumpa_Grupo_195.docx) *(versión Word editable; exportar a PDF definitivo al incorporar el enlace del video)* |
-| **Video de Presentación Final** | *Pendiente de grabación (se agregará aquí y dentro del Informe Final PDF).* |
+| **Informe Final del TFI** | [Informe_Final_TFI_Cumpa_Grupo_195.pdf](./Documentacion/Entregables/Informe_Final_TFI_Cumpa_Grupo_195.pdf) *(versión PDF definitiva · [editable `.docx`](./Documentacion/Entregables/Informe_Final_TFI_Cumpa_Grupo_195.docx))* |
+| **Video de Presentación Final** | [https://youtu.be/Jxo4lcpT8uI](https://youtu.be/Jxo4lcpT8uI) *(Presentación completa y demo en vivo — Grupo 195)* |
 | **Repositorio GitHub** | [https://github.com/Mateoserafini/cumpa](https://github.com/Mateoserafini/cumpa) |
 
 ### 📚 Documentación del Repositorio
@@ -20,7 +20,7 @@
   - [Diagrama Entidad-Relación (ERD)](./Documentacion/Diagrama%20Entidad-Relacion.md) *(sincronizado con `server/prisma/schema.prisma`)*
   - [Catálogo de Endpoints de la API REST](./Documentacion/Endpoints_API.md)
 - **Carpeta de entregables ([`Documentacion/Entregables/`](./Documentacion/Entregables/)):**
-  - [Informe Final del TFI (editable `.docx`)](./Documentacion/Entregables/Informe_Final_TFI_Cumpa_Grupo_195.docx) — descripción actualizada del sistema efectivamente implementado.
+  - [Informe Final del TFI (PDF definitivo)](./Documentacion/Entregables/Informe_Final_TFI_Cumpa_Grupo_195.pdf) · [versión editable `.docx`](./Documentacion/Entregables/Informe_Final_TFI_Cumpa_Grupo_195.docx) — descripción actualizada del sistema efectivamente implementado, incluyendo el enlace al video final.
   - [1.ª Entrega — Propuesta Original (PDF)](./Documentacion/Entregables/1ra_Entrega_Propuesta_Original_TFI_Grupo_195.pdf) — propuesta inicial presentada el 30/08/2026 (conservada como histórico).
   - [2.ª Entrega — Diseño de Base de Datos y Módulos Backend](./Documentacion/Entregables/2da_Entrega_Diseno_DB_y_Modulos_Backend.md)
   - [2.ª Entrega — Diseño Modular Frontend](./Documentacion/Entregables/2da_Entrega_Diseno_Modular_Frontend.md)
@@ -141,6 +141,7 @@ cumpa/
 │       ├── 1ra_Entrega_Propuesta_Original_TFI_Grupo_195.pdf
 │       ├── 2da_Entrega_Diseno_DB_y_Modulos_Backend.md
 │       ├── 2da_Entrega_Diseno_Modular_Frontend.md
+│       ├── Informe_Final_TFI_Cumpa_Grupo_195.pdf
 │       └── Informe_Final_TFI_Cumpa_Grupo_195.docx
 ├── client/
 │   ├── public/
