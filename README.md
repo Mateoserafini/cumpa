@@ -12,7 +12,7 @@
 | **Aplicación Web (Frontend en Vercel)** | [https://cumpa.vercel.app/](https://cumpa.vercel.app/) |
 | **API REST (Backend en Vercel)** | [https://cumpa-2dp6.vercel.app/](https://cumpa-2dp6.vercel.app/) · [Health check (`/health`)](https://cumpa-2dp6.vercel.app/health) |
 | **Informe Final del TFI** | [Informe_Final_TFI_Cumpa_Grupo_195.pdf](./Documentacion/Entregables/Informe_Final_TFI_Cumpa_Grupo_195.pdf) *(versión PDF definitiva · [editable `.docx`](./Documentacion/Entregables/Informe_Final_TFI_Cumpa_Grupo_195.docx))* |
-| **Video de Presentación Final** | [https://youtu.be/Jxo4lcpT8uI](https://youtu.be/Jxo4lcpT8uI) *(Presentación completa y demo en vivo — Grupo 195)* |
+| **Video de Presentación Final** | [https://youtu.be/pB1uiBZF01Y](https://youtu.be/pB1uiBZF01Y) *(Presentación completa y demo en vivo — Grupo 195)* |
 | **Repositorio GitHub** | [https://github.com/Mateoserafini/cumpa](https://github.com/Mateoserafini/cumpa) |
 
 ### 📚 Documentación del Repositorio
