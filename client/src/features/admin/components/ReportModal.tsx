@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Flag, X, CheckCircle2, Send } from 'lucide-react';
 import { adminService } from '../services/adminService';
 import type { ReportReason, ReportTargetType } from '../types/admin.types';
@@ -74,7 +75,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Denunciar publicación" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
       <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-xl border border-slate-100 relative max-h-[90vh] overflow-y-auto">
         <button
@@ -198,7 +199,8 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

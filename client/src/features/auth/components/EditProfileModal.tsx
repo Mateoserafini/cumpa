@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { User as UserIcon, Phone, MapPin, Home, Image as ImageIcon, X, Save } from 'lucide-react';
 import { usersService } from '../services/usersService';
 import type { User } from '../types/auth.types';
@@ -118,7 +119,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn"
       role="dialog"
@@ -284,7 +285,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

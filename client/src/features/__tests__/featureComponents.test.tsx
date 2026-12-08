@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ReportModal } from '@/features/admin/components/ReportModal';
@@ -265,7 +265,7 @@ describe('Uploaders and InstitutionalVerificationModal limits', () => {
 
   it('SubmitReportModal accepts mobile photos up to 15MB, rejects >15MB, and resets input value', async () => {
     const user = userEvent.setup();
-    const { container } = render(
+    render(
       <SubmitReportModal
         isOpen
         onClose={vi.fn()}
@@ -275,7 +275,7 @@ describe('Uploaders and InstitutionalVerificationModal limits', () => {
         onSuccess={vi.fn()}
       />
     );
-    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const input = screen.getByLabelText(/Seleccionar fotografía del reporte/i) as HTMLInputElement;
 
     const photo16MB = fakeFile('muy-grande.jpg', 'image/jpeg', 16 * 1024 * 1024);
     await user.upload(input, photo16MB);
@@ -286,6 +286,50 @@ describe('Uploaders and InstitutionalVerificationModal limits', () => {
     await user.upload(input, photo9MB);
     expect(screen.queryByText(/no puede superar los 15MB/i)).not.toBeInTheDocument();
     expect(input.value).toBe('');
+  });
+
+  it('SubmitReportModal accepts drag and drop of a valid photo and rejects unsupported formats', async () => {
+    render(
+      <SubmitReportModal
+        isOpen
+        onClose={vi.fn()}
+        followUpId="fu-1"
+        monthNumber={3}
+        animalName="Milo"
+        onSuccess={vi.fn()}
+      />
+    );
+    const dropZone = screen.getByText(/Arrastra y suelta una foto aquí/i).closest('label') as HTMLLabelElement;
+
+    const gif = fakeFile('animado.gif', 'image/gif', 200 * 1024);
+    fireEvent.dragOver(dropZone, { dataTransfer: { files: [gif] } });
+    expect(dropZone.className).toContain('border-brand-600');
+    fireEvent.drop(dropZone, { dataTransfer: { files: [gif] } });
+    expect(screen.getByText(/Solo se permiten imágenes en formato JPG, PNG o WebP/i)).toBeInTheDocument();
+    expect(dropZone.className).not.toContain('border-brand-600');
+
+    const photo = fakeFile('reporte.png', 'image/png', 2 * 1024 * 1024);
+    fireEvent.drop(dropZone, { dataTransfer: { files: [photo] } });
+    expect(await screen.findByAltText(/Vista previa del reporte/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Solo se permiten imágenes/i)).not.toBeInTheDocument();
+  });
+
+  it('SubmitReportModal renders its overlay directly in document.body to cover the whole viewport', () => {
+    const { container } = render(
+      <div style={{ transform: 'translateY(0)' }}>
+        <SubmitReportModal
+          isOpen
+          onClose={vi.fn()}
+          followUpId="fu-1"
+          monthNumber={1}
+          animalName="Milo"
+          onSuccess={vi.fn()}
+        />
+      </div>
+    );
+    const dialog = screen.getByRole('dialog', { name: /Entrega de reporte mensual/i });
+    expect(dialog.parentElement).toBe(document.body);
+    expect(container).not.toContainElement(dialog);
   });
 
   it('InstitutionalVerificationModal compresses image documents and rejects files over 4MB before sending', async () => {
@@ -300,13 +344,11 @@ describe('Uploaders and InstitutionalVerificationModal limits', () => {
 
     const onSuccess = vi.fn();
     const onClose = vi.fn();
-    const { container } = render(
-      <InstitutionalVerificationModal isOpen onClose={onClose} onSuccess={onSuccess} />
-    );
+    render(<InstitutionalVerificationModal isOpen onClose={onClose} onSuccess={onSuccess} />);
 
     await user.type(screen.getByLabelText(/Razón Social/i), 'Refugio Patitas');
     await user.type(screen.getByLabelText(/CUIT Fiscal/i), '30-71234567-1');
-    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const fileInput = document.body.querySelector('input[type="file"]') as HTMLInputElement;
 
     const pdf5MB = fakeFile('estatuto.pdf', 'application/pdf', 5 * 1024 * 1024);
     await user.upload(fileInput, pdf5MB);

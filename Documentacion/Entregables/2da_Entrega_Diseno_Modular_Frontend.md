@@ -6,7 +6,7 @@
 > **Alumnos:** Mateo Serafini, Gonzalo Vega
 > **Tutor:** Juan Ignacio Schiavonni
 > **Etapa:** 2.ª Entrega — Diseño y Módulos del Sistema
-> **Stack Técnico Frontend:** React 18+ | TypeScript | Tailwind CSS | React Router v6
+> **Stack Técnico Frontend:** React 18+ | TypeScript | Tailwind CSS | React Router v7
 
 ---
 
@@ -272,7 +272,7 @@ client/
 #### Componentes Principales
 
 - `PetCatalog`: Grilla responsiva que renderiza la colección de tarjetas de mascotas.
-- `PetCard`: Tarjeta de previsualización que muestra foto principal, nombre, edad estimada, badges de especie/tamaño/ubicación y tipo de publicación (adopción/tránsito).
+- `PetCard`: Tarjeta de previsualización que muestra foto principal, nombre, edad estimada, badges de especie/tamaño/ubicación y tipo de publicación (adopción/tránsito). Toda la tarjeta es clickeable y navega al detalle de la mascota.
 - `PetFilters`: Panel de filtros con controles para especie (Perro/Gato/Otro), tamaño (Pequeño/Mediano/Grande), sexo, rango de edad y provincia.
 - `PetSearchBar`: Input de búsqueda con retardo (*debounce*) que dispara búsquedas semánticas.
 - `CatalogPagination`: Control de navegación de páginas con selector de límite de resultados por vista.
@@ -501,7 +501,7 @@ client/
 
 - `TrackingTimeline`: Componente visual que ilustra los 6 hitos mensuales, fechas límites de presentación y estado de cumplimiento.
 - `MonthlyReportCard`: Tarjeta de cada mes que expone la fotografía enviada, fecha de entrega y comentarios del adoptante.
-- `UploadReportModal`: Diálogo para subir la foto mensual, registrar peso aproximado del animal y responder preguntas breves de salud.
+- `UploadReportModal` (implementado como `SubmitReportModal`): Diálogo para subir la foto mensual (seleccionándola o arrastrándola y soltándola), registrar peso aproximado del animal y responder preguntas breves de salud.
 - `TrackingAlertBanner`: Notificación destacada que advierte cuando faltan pocos días para el vencimiento o cuando el plazo expiró sin reporte.
 - `FollowupAuditHistory`: Registro histórico que documenta las alertas automáticas enviadas y las acciones de contacto realizadas.
 
@@ -625,7 +625,7 @@ client/
 
 ## 4. Estrategia de Enrutamiento y Control de Acceso (RBAC)
 
-El enrutamiento se gestiona mediante **React Router v6**, implementando componentes de orden superior (*High-Order Components*) para la protección de rutas y el control de acceso basado en roles (Role-Based Access Control - RBAC).
+El enrutamiento se gestiona mediante **React Router v7**, implementando componentes de orden superior (*High-Order Components*) para la protección de rutas y el control de acceso basado en roles (Role-Based Access Control - RBAC).
 
 ### Definición de Guardas de Ruta
 

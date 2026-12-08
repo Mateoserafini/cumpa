@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usersService } from '../services/usersService';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -80,7 +81,7 @@ export const InstitutionalVerificationModal: React.FC<InstitutionalVerificationM
     }
   };
 
-  return (
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Verificación institucional" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
       <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-xl border border-slate-100 relative max-h-[90vh] overflow-y-auto">
         <button
@@ -198,7 +199,8 @@ export const InstitutionalVerificationModal: React.FC<InstitutionalVerificationM
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
