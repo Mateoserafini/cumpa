@@ -40,7 +40,7 @@ export const PetCard: React.FC<PetCardProps> = ({ animal, priority = false }) =>
   const isAvailable = animal.status === 'DISPONIBLE';
 
   return (
-    <div className="group bg-white rounded-2xl overflow-hidden border border-slate-100 shadow-soft hover:shadow-card hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between">
+    <div className="group relative cursor-pointer bg-white rounded-2xl overflow-hidden border border-slate-100 shadow-soft hover:shadow-card hover:-translate-y-1 focus-within:ring-2 focus-within:ring-brand-500 focus-within:ring-offset-2 transition-all duration-300 flex flex-col justify-between">
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
         {animal.mainImage && !imageError ? (
           <img
@@ -109,7 +109,7 @@ export const PetCard: React.FC<PetCardProps> = ({ animal, priority = false }) =>
           <div className="flex items-center gap-1.5 text-xs text-slate-600 truncate max-w-[160px]">
             <span className="truncate font-medium">{animal.publisher.name}</span>
             {animal.publisher.isVerifiedInstitution && (
-              <span title="Institución Verificada">
+              <span title="Institución Verificada" className="relative z-10">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
               </span>
             )}
@@ -117,7 +117,8 @@ export const PetCard: React.FC<PetCardProps> = ({ animal, priority = false }) =>
 
           <Link
             to={`/mascotas/${animal.id}`}
-            className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 group-hover:text-brand-800 transition py-1 px-2.5 rounded-lg hover:bg-brand-50"
+            aria-label={`Conocer a ${animal.name}`}
+            className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 group-hover:text-brand-800 transition py-1 px-2.5 rounded-lg hover:bg-brand-50 focus:outline-none after:absolute after:inset-0 after:content-['']"
           >
             <span>Conocer</span>
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition" />

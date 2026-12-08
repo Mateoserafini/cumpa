@@ -1,9 +1,14 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { trackingService } from '../services/trackingService';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/feedback/Alert';
 import { Camera, X, UploadCloud, CheckCircle2 } from 'lucide-react';
 import { useModalBehavior } from '@/hooks/useModalBehavior';
+import { cn } from '@/utils/cn';
+
+const MAX_REPORT_IMAGE_BYTES = 15 * 1024 * 1024;
+const VALID_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 interface SubmitReportModalProps {
   isOpen: boolean;
@@ -27,27 +32,51 @@ export const SubmitReportModal: React.FC<SubmitReportModalProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
 
   useModalBehavior(isOpen, onClose, !isSubmitting);
 
   if (!isOpen) return null;
 
+  const processFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!VALID_IMAGE_TYPES.includes(file.type)) {
+      setError('Solo se permiten imágenes en formato JPG, PNG o WebP.');
+      return;
+    }
+    if (file.size > MAX_REPORT_IMAGE_BYTES) {
+      setError('La imagen no puede superar los 15MB.');
+      return;
+    }
+    setImageFile(file);
+    setError(null);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImagePreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (file) {
-      if (file.size > 15 * 1024 * 1024) {
-        setError('La imagen no puede superar los 15MB.');
-        return;
-      }
-      setImageFile(file);
-      setError(null);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
+    processFile(file);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    if (!isSubmitting) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (!isSubmitting) processFile(e.dataTransfer.files?.[0]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -77,7 +106,7 @@ export const SubmitReportModal: React.FC<SubmitReportModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Entrega de reporte mensual" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
       <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-xl border border-slate-100 relative">
         <button
@@ -138,15 +167,27 @@ export const SubmitReportModal: React.FC<SubmitReportModalProps> = ({
                 </button>
               </div>
             ) : (
-              <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-2xl p-6 hover:border-brand-500 hover:bg-brand-50/20 transition cursor-pointer">
-                <UploadCloud className="w-10 h-10 text-slate-400 mb-2" />
+              <label
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={cn(
+                  'flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-6 transition cursor-pointer text-center',
+                  isDragging
+                    ? 'border-brand-600 bg-brand-50/50 scale-[1.01]'
+                    : 'border-slate-200 hover:border-brand-500 hover:bg-brand-50/20'
+                )}
+              >
+                <UploadCloud className={cn('w-10 h-10 mb-2', isDragging ? 'text-brand-600' : 'text-slate-400')} />
                 <span className="text-sm font-semibold text-slate-700">
-                  Haz clic para seleccionar una foto
+                  Arrastra y suelta una foto aquí, o{' '}
+                  <span className="text-brand-700 hover:underline">haz clic para seleccionarla</span>
                 </span>
                 <span className="text-xs text-slate-400 mt-1">Formatos permitidos: JPG, PNG o WebP</span>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
+                  aria-label="Seleccionar fotografía del reporte"
                   className="hidden"
                   onChange={handleFileChange}
                 />
@@ -183,7 +224,8 @@ export const SubmitReportModal: React.FC<SubmitReportModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
