@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { adoptionService } from '../services/adoptionService';
@@ -155,7 +156,7 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Postulación de adopción" className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
       <div className="relative bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-lg w-full overflow-hidden my-8">
         <div className="flex items-center justify-between p-6 border-b border-slate-100 bg-slate-50/50">
@@ -430,7 +431,8 @@ export const AdoptionModal: React.FC<AdoptionModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
