@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, renderHook, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { apiClient } from '@/services/apiClient';
 import {
   explorationService,
@@ -138,6 +138,27 @@ describe('PetCard', () => {
     const img = screen.getByRole('img', { name: /Foto de Animal a1/ });
     expect(img).toHaveAttribute('loading', 'eager');
     expect(img).toHaveAttribute('fetchpriority', 'high');
+  });
+
+  it('toda la tarjeta es clickeable y navega al detalle de la mascota', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/explorar']}>
+        <Routes>
+          <Route path="/explorar" element={<PetCard animal={animal('a1', CLOUDINARY)} />} />
+          <Route path="/mascotas/:id" element={<p>Detalle de la mascota</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const link = screen.getByRole('link', { name: 'Conocer a Animal a1' });
+    expect(link).toHaveAttribute('href', '/mascotas/a1');
+    expect(link.className).toContain('after:absolute');
+    expect(link.className).toContain('after:inset-0');
+    expect(link.closest('div.group')).toHaveClass('relative', 'cursor-pointer');
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+
+    await user.click(link);
+    expect(screen.getByText('Detalle de la mascota')).toBeInTheDocument();
   });
 });
 
