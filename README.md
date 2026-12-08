@@ -102,7 +102,7 @@ En Argentina existe una gran cantidad de personas dispuestas a adoptar o brindar
 ## 3. Stack Tecnológico y Arquitectura
 
 ### Frontend
-- **Tecnologías:** React 18, TypeScript, Vite, Tailwind CSS, React Router v6, Axios.
+- **Tecnologías:** React 18, TypeScript, Vite 6, Tailwind CSS 3, React Router v7, Axios.
 - **Despliegue:** Vercel ([https://cumpa.vercel.app/](https://cumpa.vercel.app/)) — despliegue continuo desde la rama `production`, CDN global y encabezados de seguridad (CSP, `X-Frame-Options`, `COOP`, etc.) definidos en `client/vercel.json`. *(La propuesta original contemplaba Netlify.)*
 
 ### Backend
@@ -217,7 +217,7 @@ cumpa/
 ## 6. Guía de Instalación y Ejecución Local
 
 ### Prerrequisitos
-- Node.js (v20 o superior)
+- Node.js (v22.12 o superior; requerido por Vitest 5 para ejecutar los tests)
 - npm (v10 o superior)
 - PostgreSQL local o instancia remota en Neon
 
@@ -271,7 +271,7 @@ cumpa/
 
 ## 7. Tests y Verificación
 
-El proyecto cuenta con **30 archivos de test y 347 casos de prueba automatizados** (16 archivos / 226 tests en backend y 14 archivos / 121 tests en frontend).
+El proyecto cuenta con **30 archivos de test y 340 casos de prueba automatizados** (16 archivos / 216 tests en backend y 14 archivos / 124 tests en frontend), ejecutados con **Vitest 5** (más Supertest en backend y Testing Library en frontend).
 
 ```bash
 cd server && npm test && npm run typecheck && npm run typecheck:test
@@ -280,12 +280,15 @@ cd client && npm test && npx tsc -p tsconfig.app.json --noEmit
 
 Los tests del backend usan un emulador en memoria de Prisma (`server/src/__tests__/mockDb.ts`), por lo que no necesitan una base de datos externa para ejecutarse.
 
+Las dependencias de ambos proyectos se mantienen sin vulnerabilidades conocidas (`npm audit` → `found 0 vulnerabilities` en `server/` y `client/`). En el backend, `package.json` fija mediante `overrides` versiones parcheadas de `deepmerge-ts` y `effect` (dependencias internas de `prisma`).
+
 ---
 
 ## 8. Despliegue (Vercel + Neon)
 
 - **Frontend** (`client/` → [https://cumpa.vercel.app/](https://cumpa.vercel.app/)): proyecto de Vercel con la variable `VITE_API_URL=https://cumpa-2dp6.vercel.app/api`. El build falla si falta.
 - **Backend** (`server/` → [https://cumpa-2dp6.vercel.app/](https://cumpa-2dp6.vercel.app/)): proyecto de Vercel con las variables definidas en `server/.env.example` (`DATABASE_URL`, `JWT_SECRET` de 32+ caracteres, `FRONTEND_URL`, Google OAuth, Cloudinary, SMTP y `CRON_SECRET`).
+- **Flujo de ramas:** el frontend se desarrolla en la rama `mateo` y el backend en `gonza`; ambas se integran en `develop`, que se promueve a `production` (rama desde la que despliega Vercel) y luego a `main`. Después de cada release, `README.md` y `Documentacion/` se actualizan también en `mateo` y `gonza` para que coincidan con `main`.
 - **Base de datos (Neon):** el esquema se versiona con Prisma Migrate (`server/prisma/migrations`). Antes de desplegar código que cambie el esquema:
   ```bash
   cd server

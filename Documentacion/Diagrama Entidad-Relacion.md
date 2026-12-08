@@ -1,6 +1,6 @@
 # Diagrama Entidad-Relación (ERD) — Cumpa 🐾
 
-Este archivo contiene el diagrama interactivo de la base de datos de **Cumpa** modelado en formato **Mermaid**.  
+Este archivo contiene el diagrama interactivo de la base de datos de **Cumpa** modelado en formato **Mermaid**, sincronizado con `server/prisma/schema.prisma` (ADR-008).  
 Es renderizado visualmente por GitHub, VS Code y visores de Markdown.
 
 ```mermaid
@@ -10,7 +10,7 @@ erDiagram
     Animal ||--|{ AnimalImage : "tiene (1 a N)"
     Animal ||--o{ AdoptionRequest : "recibe (1 a N)"
     User ||--o{ AdoptionRequest : "postula (1 a N)"
-    Animal ||--o| FollowUp : "origina al adoptarse (1 a 0..1)"
+    Animal ||--o{ FollowUp : "origina al adoptarse (1 activo max)"
     User ||--o{ FollowUp : "adopta (1 a N)"
     User ||--o{ FollowUp : "supervisa como tutor (1 a N)"
     FollowUp ||--|{ FollowUpReport : "comprende 6 meses (1 a 6)"
@@ -29,9 +29,11 @@ erDiagram
         string address "VARCHAR(255) nullable"
         string avatarUrl "VARCHAR(500) nullable"
         boolean isEmailVerified "DEFAULT false"
-        string verificationToken "VARCHAR(255) nullable"
-        string resetPasswordToken "VARCHAR(255) nullable"
+        string verificationToken "VARCHAR(255) SHA-256 hash nullable"
+        datetime verificationExpires "TIMESTAMP nullable"
+        string resetPasswordToken "VARCHAR(255) SHA-256 hash nullable"
         datetime resetPasswordExpires "TIMESTAMP nullable"
+        int tokenVersion "DEFAULT 0 (revocacion JWT)"
         datetime createdAt "TIMESTAMP"
         datetime updatedAt "TIMESTAMP"
         datetime deletedAt "TIMESTAMP nullable (Soft Delete)"
@@ -46,7 +48,7 @@ erDiagram
         string verificationNotes "TEXT nullable"
         datetime verifiedAt "TIMESTAMP nullable"
         string verifiedByAdminId "UUID nullable"
-        string documentUrl "VARCHAR(500) Constancia CUIT"
+        string documentUrl "VARCHAR(500) Constancia CUIT privada"
         string websiteUrl "VARCHAR(255) nullable"
         string instagramUrl "VARCHAR(255) nullable"
         datetime createdAt "TIMESTAMP"
@@ -111,7 +113,7 @@ erDiagram
 
     FollowUp {
         string id PK "UUID"
-        string animalId FK "UUID UNIQUE"
+        string animalId FK "UUID (indice unico parcial activo)"
         string adopterId FK "UUID"
         string guardianId FK "UUID"
         datetime startDate "TIMESTAMP"
@@ -135,6 +137,7 @@ erDiagram
         string status "ENUM: PENDIENTE, CUMPLIDO, ATRASADO, INCUMPLIDO"
         datetime reminderSentAt "TIMESTAMP nullable"
         datetime alertSentAt "TIMESTAMP nullable"
+        datetime criticalAlertSentAt "TIMESTAMP nullable"
         boolean reviewedByGuardian "DEFAULT false"
         string guardianFeedback "TEXT nullable"
         datetime createdAt "TIMESTAMP"
@@ -155,5 +158,13 @@ erDiagram
         datetime createdAt "TIMESTAMP"
         datetime updatedAt "TIMESTAMP"
         datetime deletedAt "TIMESTAMP nullable"
+    }
+
+    RateLimitHit {
+        string key PK "scope:identifier"
+        int count "DEFAULT 0"
+        datetime windowStart "TIMESTAMP"
+        datetime blockedUntil "TIMESTAMP nullable"
+        datetime updatedAt "TIMESTAMP"
     }
 ```

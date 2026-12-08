@@ -27,7 +27,7 @@ Este documento detalla de forma concisa todos los endpoints disponibles en el Ba
 | `POST /api/auth/reset-password` | Público | **Body JSON:** `{ token, newPassword }` | `200 OK` `{ message }` *(notifica por email el cambio)* |
 | `GET /api/auth/me` | JWT (Cualquiera) | Header `Authorization` | `200 OK` `{ id, email, name, role, isEmailVerified, avatarUrl, institutionalProfile, ... }` |
 | `GET /api/auth/google` | Público | Redirección del navegador | Redirección a Google OAuth 2.0 |
-| `GET /api/auth/google/callback` | Público | Query provisto por Google (`code`) | `302 Redirect` a `${FRONTEND_URL}/oauth-success?token=<jwt>` |
+| `GET /api/auth/google/callback` | Público | Query provisto por Google (`code`, `state` HMAC) | `302 Redirect` a `${FRONTEND_URL}/oauth-success#token=<jwt>&nonce=<nonce>` |
 
 ---
 
@@ -37,7 +37,7 @@ Este documento detalla de forma concisa todos los endpoints disponibles en el Ba
 |---|---|---|---|
 | `GET /api/users/profile` | JWT (Cualquiera) | Header `Authorization` | `200 OK` Datos de perfil y personería jurídica institucional |
 | `PUT /api/users/profile` | JWT (Cualquiera) | **Body JSON:** `{ name?, phone?, province?, city?, address?, avatarUrl? }` | `200 OK` `{ message, user: { ... } }` |
-| `POST /api/users/institutional-verification` | JWT (`INSTITUCION` o `VETERINARIA`) | **Multipart/Form-Data:**<br>- `legalName`: string<br>- `cuit`: string (11 dígitos, validación Módulo 11)<br>- `websiteUrl?`, `instagramUrl?`<br>- `documentFile?`: Archivo PDF/imagen (≤ 5MB) | `201 Created` `{ message, profileId, status: "PENDIENTE" }`<br>*`409` si ya está APROBADA o PENDIENTE* |
+| `POST /api/users/institutional-verification` | JWT (`INSTITUCION` o `VETERINARIA`) | **Multipart/Form-Data:**<br>- `legalName`: string<br>- `cuit`: string (11 dígitos, validación Módulo 11)<br>- `websiteUrl?`, `instagramUrl?`<br>- `documentFile`: Archivo obligatorio PDF/imagen (≤ 5MB, almacenamiento privado) | `201 Created` `{ message, profileId, status: "PENDIENTE" }`<br>*`409` si ya está APROBADA o PENDIENTE* |
 | `GET /api/users/institutional-status` | JWT (`INSTITUCION` o `VETERINARIA`) | Header `Authorization` | `200 OK` `{ id, legalName, cuit, verificationStatus, verificationNotes, verifiedAt, documentUrl }` |
 
 ---
@@ -46,10 +46,10 @@ Este documento detalla de forma concisa todos los endpoints disponibles en el Ba
 
 | Método y Ruta | Auth / Rol | Requiere | Retorna |
 |---|---|---|---|
-| `GET /api/animals` | Público | **Query:** `species?`, `size?`, `sex?`, `ageCategory?`, `modality?`, `province?`, `city?`, `vaccinated?`, `dewormed?`, `castrated?`, `page?`, `limit?` | `200 OK` `{ total, totalPages, page, limit, data: Animal[] }`<br>*(Solo `DISPONIBLE` y `EN_PROCESO`)* |
+| `GET /api/animals` | Público | **Query:** `species?`, `size?`, `sex?`, `ageCategory?`, `modality?` *(incluye `AMBAS`)*, `province?`, `city?`, `search?`, `page?`, `limit?` | `200 OK` `{ total, totalPages, page, limit, data: Animal[] }`<br>*(Solo `DISPONIBLE` y `EN_PROCESO` de publicadores activos)* |
 | `GET /api/animals/my-publications` | JWT (Cualquiera) | Header `Authorization` | `200 OK` `Animal[]` (todas las del usuario en sesión con fotos) |
-| `GET /api/animals/:id` | Público | **Param:** `id` (UUID) | `200 OK` Ficha completa del animal con fotos y datos del publicador |
-| `POST /api/animals` | JWT (`PARTICULAR`, o Institución con personería `APROBADA`) | **Multipart/Form-Data:**<br>- `name`, `species`, `sex`, `size`, `ageCategory`, `modality`, `province`, `city`<br>- `breed?`, `approximateAge?`, `description?`<br>- `isVaccinated?`, `isDewormed?`, `isCastrated?`, `hasSpecialNeeds?`, `specialNeedsDescription?`<br>- `images`: 1 a 5 fotos (JPG/PNG/WebP, ≤ 5MB) | `201 Created` `{ message, animalId, status: "DISPONIBLE" }` |
+| `GET /api/animals/:id` | Público | **Param:** `id` (UUID) | `200 OK` Ficha completa del animal con fotos y datos del publicador *(sin exponer CUIT)* |
+| `POST /api/animals` | JWT (`PARTICULAR`, o Institución con personería `APROBADA`) | **Multipart/Form-Data:**<br>- `name`, `species`, `sex`, `size`, `ageCategory`, `modality`, `province`, `city`, `description`<br>- `breed?`, `approximateAgeMonths?`, `healthDetails?`<br>- `isNeutered?`, `isVaccinated?`, `isDewormed?`, `specialNeeds?`, `specialNeedsDescription?`<br>- `images`: 1 a 5 fotos (JPG/PNG/WebP con magic bytes, ≤ 5MB) | `201 Created` `{ message, id, name, status: "DISPONIBLE", imagesCount, createdAt }` |
 | `PUT /api/animals/:id` | JWT (Dueño o `ADMIN`) | **Body JSON:** Campos editables (ficha, salud, descripción) | `200 OK` `{ message, animal: Animal }` |
 | `PATCH /api/animals/:id/status` | JWT (Dueño o `ADMIN`) | **Body JSON:** `{ status: "DISPONIBLE" \| "EN_PROCESO" \| "PAUSADA" \| "CANCELADA" }` | `200 OK` `{ message, newStatus }` |
 | `DELETE /api/animals/:id` | JWT (Dueño o `ADMIN`) | **Param:** `id` (UUID) | `200 OK` `{ message }` *(Baja lógica: `deletedAt`)* |
@@ -61,7 +61,8 @@ Este documento detalla de forma concisa todos los endpoints disponibles en el Ba
 | Método y Ruta | Auth / Rol | Requiere | Retorna |
 |---|---|---|---|
 | `POST /api/contacts/apply` | JWT (Cualquiera excepto publicador) | **Body JSON:**<br>- `animalId`: UUID<br>- `type`: "ADOPCION_DEFINITIVA" \| "TRANSITO_TEMPORARIO"<br>- `message`, `phone`<br>- `address?`, `hasOtherPets`: boolean, `hasYard`: boolean, `housingType?`, `landlordAllowsPets?` | `201 Created` `{ message, requestId, status: "PENDIENTE" }`<br>*(Notifica a ambas partes por email; `409` si ya tiene postulación activa)* |
-| `GET /api/contacts/my-applications` | JWT (Cualquiera) | Header `Authorization` | `200 OK` `AdoptionRequest[]` (postulaciones emitidas por el adoptante con foto del animal) |
+| `GET /api/contacts/my-applications` | JWT (Cualquiera) | Header `Authorization` | `200 OK` `AdoptionRequest[]` (postulaciones emitidas por el adoptante con foto y publicador del animal) |
+| `GET /api/contacts/received` | JWT (Cualquiera) | Header `Authorization` | `200 OK` `AdoptionRequest[]` (bandeja consolidada de postulaciones recibidas en todas las publicaciones del usuario) |
 | `GET /api/contacts/animal/:animalId` | JWT (Publicador o `ADMIN`) | **Param:** `animalId` (UUID) | `200 OK` `AdoptionRequest[]` (bandeja de postulaciones recibidas para ese animal con datos del adoptante) |
 | `PATCH /api/contacts/:id/status` | JWT (Publicador o `ADMIN`) | **Param:** `id` (UUID)<br>**Body JSON:** `{ status: "APROBADA" \| "RECHAZADA" \| "EN_REVISION", rejectionReason? }` | `200 OK` `{ message, followUpCreated, followUpId }`<br>*Al aprobar: animal pasa a `ADOPTADO`/`EN_TRANSITO`, se cancelan las demás postulaciones en DB, se crea `FollowUp` de 6 meses y se notifica exclusivamente al adjudicado*. |
 
@@ -92,7 +93,16 @@ Este documento detalla de forma concisa todos los endpoints disponibles en el Ba
 
 ---
 
-## 7. Códigos de Estado HTTP Estándar
+## 7. Módulo de Cron Jobs (`/api/cron` — Vercel Cron Jobs)
+
+| Método y Ruta | Auth / Rol | Requiere | Retorna |
+|---|---|---|---|
+| `GET /api/cron/followup-reminders` | `Authorization: Bearer <CRON_SECRET>` | Schedule `0 12 * * *` UTC (09:00 hs AR) | `200 OK` `{ ok, job, executedAt, remindersSent, failed }` |
+| `GET /api/cron/nightly-maintenance` | `Authorization: Bearer <CRON_SECRET>` | Schedule `5 3 * * *` UTC (00:05 hs AR) | `200 OK` `{ ok, job, executedAt, breachAlert, tokenCleanup }` |
+
+---
+
+## 8. Códigos de Estado HTTP Estándar
 
 - `200 OK`: Operación exitosa con datos de retorno.
 - `201 Created`: Recurso creado exitosamente (registro, publicación, postulación).
